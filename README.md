@@ -1,169 +1,230 @@
 # rigscope
 
-Real-time telemetry and control panel for a local AI rig: live GPU/CPU traces,
-per-card power caps that survive reboots, and one-click control of llama.cpp
-model presets.
+Telemetry and control panel for a local AI rig: live GPU/CPU traces, per-card
+watt caps that survive reboots, and llama.cpp model presets — as a Flask app
+with a small vanilla-JS frontend.
 
 ![rigscope dashboard](docs/screenshot.png)
 
-It is a single Python file with **no dependencies** (standard library only) that
-serves a dark, keyboard-friendly page on `127.0.0.1:8090`. There is also an
-optional desktop shell that opens the same page in a native window and stops the
-whole stack when you close it.
-
 Built and tested on a 2×RTX 3060 (24 GB) box running llama.cpp with CUDA.
 
-## What it does
+## Features
 
 - **GPU telemetry** — utilisation, VRAM, temperature, fan, clocks, live power
   draw vs. configured cap, per-card 48-sample traces. History is sampled
-  server-side every 5 s so the graphs are already populated on page load.
+  server-side every 5 s so the graphs are populated on load.
 - **System strip** — CPU per-core load/frequency/temperature, memory, swap,
   disk usage and I/O, network throughput.
-- **Model manager** — scans `$RIGSCOPE_HOME/models` for GGUF files, edits llama.cpp
-  launch presets (context, split mode, KV cache, speculation, sampling) and
-  starts/stops them through `llm@<preset>.service`, with the server log inline.
-- **GPU power caps** — set watts per card from the page. Values are validated
-  against each card's real min/max, applied with `nvidia-smi -pl`, persisted by
-  **GPU UUID**, and re-applied at every boot by `nvidia-powercap.service`.
+- **Model manager** — scans `$RIGSCOPE_HOME/models`, edits llama.cpp presets
+  (context, split mode, KV cache, speculation, sampling), launches them through
+  `llm@<preset>.service`, and tails the server log inline.
+- **GPU power caps** — set watts per card. Values are validated against the
+  card's real range, applied through a small privileged helper, persisted by
+  **GPU UUID**, and re-applied at boot by `nvidia-powercap.service`.
 - **Stop all** — shuts down ComfyUI, llama.cpp, dsh and the model server in one
-  click, keeping the panel itself alive.
-- **Desktop app** — `local-ai-app.sh` opens the panel in a GTK/WebKit window.
-  Closing the window stops every AI unit it can run.
+  click while keeping the panel up.
+- **Desktop shell** — opens the panel in a GTK/WebKit window; closing it stops
+  every AI unit it can run.
 
-## Files
+## Architecture
 
-| Path | Role |
-| --- | --- |
-| `dashboard.py` | HTTP server, telemetry sampling, page and JSON API |
-| `llmcfg.py` | Model discovery, preset schema, llama.cpp argv builder |
-| `run_preset.py` | Executes a preset; used by `llm@.service` |
-| `nvidia_power.py` | Privileged power-cap helper (installed as `/usr/local/sbin/nvidia-power`) |
-| `install-power-control.sh` | One-time root setup: helper, sudoers rule, boot unit |
-| `local_ai_app.py` | GTK3 + WebKit2GTK desktop shell |
-| `local-ai-app.sh` | Launcher for the desktop shell |
-| `ctx.sh` | Reference helper that switches context/split mode on a Qwen unit |
-| `examples/start-qwen.sh` | Reference llama.cpp server command (layer/tensor split) |
-| `systemd/` | User and system units used by the reference setup |
-| `static/fonts/`, `static/icons/` | Bundled Silkscreen, JetBrains Mono, Inter and isometric icons |
+```
+browser / desktop shell
+        │  HTTP  127.0.0.1:8090
+        ▼
+Flask app factory            rigscope/app.py
+├── views.py                 Jinja page, icon() helper
+├── api.py                   JSON API (/api/*)
+├── telemetry.py             cpu / mem / disk / net / nvidia-smi + sampler
+├── presets.py               GGUF discovery, preset CRUD, llama.cpp argv
+├── services.py              systemd user units, llama.cpp metrics, stop_all
+├── power.py                 power-cap client (calls the root helper)
+└── actions.py               fixed action allowlist + running state
+        │
+        ├── web/templates/index.html   Jinja template (bootstraps window.RIGSCOPE)
+        └── web/static/                app.css, app.js, icons, fonts
+```
 
-## Requirements
+Design rules:
 
-- Linux with systemd (user services) — the panel controls `systemctl --user` units.
-- Python 3.11+ (3.13/3.14 also fine). No pip packages.
-- NVIDIA driver with `nvidia-smi` for the GPU cards.
-- A llama.cpp build at `$RIGSCOPE_HOME/bin/llama-b<build>/llama-server`.
-  Newer models need newer builds: Qwen3-Coder and Qwen3.6-class models need
-  current mainline; `Inkling-2-Mini` needs **b12611 or newer**.
-- Optional for the desktop shell: `python3-gi`, GTK 3 and WebKit2GTK 4.1
-  (`gir1.2-webkit2-4.1`).
+- **Backend** is a package, one concern per module; no HTML in Python.
+- **Frontend** is plain HTML/CSS/JS served by Flask from `rigscope/web/static`.
+  The template only interpolates the build number, home path and inline SVG
+  icons via a Jinja `icon()` global.
+- `presets.py` is the single source of truth for llama.cpp arguments, shared by
+  the API and by `run_preset.py` (the systemd launcher).
+- Everything is importable and testable without starting a server.
 
-## Layout
+## Project layout
 
-`RIGSCOPE_HOME` defaults to `~/llm`. Everything the panel touches lives there:
+```
+rigscope/
+├── rigscope/
+│   ├── app.py            create_app() + dev entry point
+│   ├── config.py         paths, ports, constants (RIGSCOPE_HOME)
+│   ├── views.py          page blueprint + icon() Jinja global
+│   ├── api.py            /api blueprint
+│   ├── telemetry.py      system + GPU sampling, history thread
+│   ├── presets.py        model scan, preset schema, argv builder
+│   ├── services.py       systemd/llama.cpp/dsh integration
+│   ├── power.py          unprivileged side of GPU power caps
+│   ├── actions.py        action allowlist and state
+│   ├── util.py
+│   └── web/
+│       ├── templates/index.html
+│       └── static/{app.css,app.js,icons/,fonts/}
+├── dashboard.py          compatibility entry point (python -m rigscope is canonical)
+├── run_preset.py         systemd launcher for a preset
+├── llmcfg.py             compatibility shim over rigscope.presets
+├── desktop/              GTK/WebKit shell + .desktop example
+├── tools/                privileged power helper + installer
+├── examples/             reference Qwen runner and ctx helper
+├── systemd/              user + system units
+├── tests/                pytest suite
+└── pyproject.toml
+```
+
+Runtime data lives outside the package, in `RIGSCOPE_HOME` (default `~/llm`):
 
 ```
 $RIGSCOPE_HOME/
-  dashboard.py  llmcfg.py  run_preset.py  nvidia_power.py
-  static/{icons,fonts}/
-  models/                  # *.gguf weights
-  presets/                 # llama.cpp presets, one JSON per model
-  bin/llama-b12728/        # llama-server + libraries
+  models/          *.gguf weights
+  presets/         one JSON per llama.cpp preset
+  bin/llama-b*/    llama-server and libraries
+  ctx.sh           optional context helper used by the Fast/Long buttons
 ```
 
-Set `RIGSCOPE_HOME=/some/other/path` to relocate it (both the dashboard and the
-units read it). `PORT` overrides the listen port (default `8090`).
+## Requirements
+
+- Linux with systemd user services.
+- Python 3.11+ and `python3-venv`.
+- Flask 3 (installed with the package).
+- NVIDIA driver with `nvidia-smi` for the GPU cards.
+- A llama.cpp build at `$RIGSCOPE_HOME/bin/llama-b<build>/llama-server`.
+  Current models need current mainline; `Inkling-2-Mini` needs b12611+.
+- Optional: `python3-gi`, GTK 3, WebKit2GTK 4.1 for the desktop shell.
 
 ## Install
 
 ```bash
 git clone https://github.com/Phanuelx/rigscope.git ~/llm
 cd ~/llm
+python3 -m venv .venv
+.venv/bin/pip install -e .          # Flask + the rigscope package
+```
 
-# dashboard + preset launcher
-mkdir -p ~/.config/systemd/user
-cp systemd/llm-dashboard.service systemd/llm@.service ~/.config/systemd/user/
+Drop a llama.cpp release into `~/llm/bin/llama-b<build>/` and GGUF files into
+`~/llm/models/`. Then run:
+
+```bash
+.venv/bin/python -m rigscope        # http://127.0.0.1:8090
+```
+
+As a service:
+
+```bash
+cp systemd/llm-dashboard.service ~/.config/systemd/user/
 systemctl --user daemon-reload
-systemctl --user enable --now llm-dashboard.service
+systemctl --user enable --now llm-dashboard
 ```
 
-Then open <http://127.0.0.1:8090>.
+The unit runs `.venv/bin/python -m rigscope` from `~/llm`. If the checkout lives
+elsewhere, change `WorkingDirectory`/`ExecStart` and set `RIGSCOPE_HOME`.
 
-Point the panel at a llama.cpp build and some weights:
+Presets are created in the **Model manager** and stored as
+`$RIGSCOPE_HOME/presets/<name>.json`. A preset may set
+`"binary": "/path/to/llama-server"` to use a build other than the default.
+
+### GPU power control (root, once)
 
 ```bash
-mkdir -p ~/llm/bin ~/llm/models
-# untar a llama.cpp release into bin/llama-b<build>/, drop GGUF files in models/
+sudo tools/install-power-control.sh
 ```
 
-Presets are created from the **Model manager** and saved as
-`~/llm/presets/<name>.json`; launching one runs it as `llm@<name>.service`.
-A preset may set `"binary": "/path/to/llama-server"` to use a build different
-from the default.
+Installs:
 
-### GPU power control (needs root, once)
-
-```bash
-sudo ./install-power-control.sh
-```
-
-That installs:
-
-- `/usr/local/sbin/nvidia-power` — validates the requested wattage against the
-  card's reported range and applies it by UUID;
-- `/etc/sudoers.d/99-nvidia-power` — lets the unprivileged dashboard call only
-  that helper, no password;
+- `/usr/local/sbin/nvidia-power` — validates the wattage against the card's
+  reported range and applies it by UUID;
+- `/etc/sudoers.d/99-nvidia-power` — lets the unprivileged panel call only that
+  helper, without a password;
 - `nvidia-powercap.service` — re-applies `/etc/nvidia-power-limits.json` at boot.
 
-After that, the **GPU power** row in the control panel works and the values
-survive reboots. `Default` restores each card's factory limit.
+Settings then survive reboots; **Default** restores the factory limit.
 
-### Desktop app
+### Desktop shell
 
 ```bash
-cp local-ai-app.sh ~/.local/bin/  # optional
-~/llm/local-ai-app.sh
+desktop/local-ai-app.sh
 ```
 
-The launcher is `local_ai_app.py` in a GTK3/WebKit2GTK window. Closing the window
-runs the panel's `stop_all` action and then stops the dashboard, so nothing is
-left listening. `--start-model` also loads the model on launch; there is a
-matching `Actions=WithModel` entry in the example desktop file.
+Starts the dashboard, opens it in a GTK3/WebKit2GTK window, and — when the
+window closes — runs the panel's `stop_all` action and stops the dashboard.
+`--start-model` also loads the model. The launcher sets
+`WEBKIT_DISABLE_DMABUF_RENDERER=1` (WebKitGTK flickers while scrolling on
+NVIDIA) and does not force a GTK theme, so menus follow the system.
 
-It sets `WEBKIT_DISABLE_DMABUF_RENDERER=1` because WebKitGTK's DMABUF renderer
-flickers while scrolling on NVIDIA. GTK theme is intentionally not forced, so
-menus follow the system theme.
+## API
+
+All endpoints are JSON; mutations are POST with a JSON body.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/api/build` | build number (frontend reload trigger) |
+| GET | `/api/stats` | CPU/GPU/disk/net + runtime + action state |
+| GET | `/api/models` | GGUFs, mmproj, allowed modes/cache/spec types |
+| GET | `/api/presets`, `/api/preset?name=` | list / load presets |
+| GET | `/api/logs?name=` | journal for a preset |
+| GET | `/api/active` | active preset, port, VRAM conflicts |
+| GET | `/api/power` | helper availability + per-GPU limits |
+| POST | `/api/preset` | save a preset |
+| POST | `/api/launch` | start (or restart) a preset |
+| POST | `/api/stop` | stop a preset |
+| POST | `/api/power` | set `{"limits":{"0":120}}` or `{"reset":[0,1]}` |
+| POST | `/api/action` | allowlisted action (`model_start`, `stop_all`, …) |
 
 ## Security model
 
-- The server binds **127.0.0.1 only** and has no authentication; do not expose it.
-- All mutations go through a **fixed allowlist** (`model_start`, `stop_all`,
-  `ctx_fast`, …). There is no endpoint that runs arbitrary commands.
-- Presets are data, not shell: `run_preset.py` builds an argv list and `execv`s it.
-- The only privileged surface is `/usr/local/sbin/nvidia-power`, which accepts
-  five subcommands, clamps wattage to the card's range and never invokes a shell.
-  The sudoers rule grants exactly that binary.
+- Binds **127.0.0.1** only, no authentication — do not expose it directly. For
+  remote access put it behind an authenticating proxy or an SSH tunnel.
+- All mutations go through a **fixed allowlist**; there is no endpoint that runs
+  arbitrary commands.
+- Presets are data: `run_preset.py` builds an argv list and `execv`s it.
+- The only privileged surface is `/usr/local/sbin/nvidia-power`: five
+  subcommands, wattage clamped to the card's real range, no shell.
+
+## Tests
+
+```bash
+.venv/bin/pip install -e ".[dev]"
+.venv/bin/pytest -q
+```
+
+The suite covers preset round-trips and argv construction, the power-helper
+range validation, page rendering, static assets, and API shapes. It does not
+need a GPU or a running llama.cpp.
 
 ## Design notes
 
-- Python standard library only; no build step, no virtualenv, no Node.
-- Telemetry is collected server-side on a 5 s loop; the page polls `/api/stats`
-  every 2 s. A failed `nvidia-smi` degrades to empty cards instead of an error.
-- The UI is plain HTML/CSS/JS embedded in `dashboard.py`, themed ink-on-black
-  with a single amber accent. Fonts are bundled and served from `/fonts/*`, so
-  the page works offline.
-- Assets are inline SVG; animations are CSS transforms/opacity and respect
-  `prefers-reduced-motion`.
+- The Flask development server is used deliberately: loopback, single user,
+  `threaded=True`, no reloader. Put waitress/gunicorn in front if you ever bind
+  it beyond localhost.
+- GPU history is sampled by a daemon thread started once in `create_app()`;
+  disabled in tests via `create_app(testing=True)`.
+- The UI is ink-on-black with one amber accent; fonts (Silkscreen, JetBrains
+  Mono, Inter) and icons are bundled under `web/static`, so it works offline.
+- `cached_assets`: CSS/JS URLs carry `?v=<build>`.
 
 ## Limitations
 
-- Service names are part of the reference setup: the **Start** button targets
+- Service names reflect the reference rig: the **Start** button targets
   `qwen3.8.service`, and `ctx.sh` knows about a specific Qwen unit, Hermes and
-  dsh. Adjust them for your own stack; the preset path is generic.
+  dsh. Adjust for your stack; the preset path is generic.
+- `examples/ctx-qwen.sh` must be copied to `$RIGSCOPE_HOME/ctx.sh` if you want
+  the Fast/Long buttons.
 - The power helper needs `nvidia-smi` with a writable power limit; some laptop
   and vGPU drivers expose none.
 - Multi-GPU placement is delegated to llama.cpp (`--split-mode layer|tensor`,
-  `--fit`). The reference flags were tuned for a ×1 PCIe link.
+  `--fit`); the reference flags were tuned for a ×1 PCIe link.
 
 ## License
 

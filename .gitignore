@@ -19,3 +19,9 @@ presets/*.json
 .idea/
 *.swp
 .DS_Store
+
+# Python packaging / tooling
+.pytest_cache/
+*.egg-info/
+build/
+dist/

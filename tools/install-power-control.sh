@@ -66,7 +66,7 @@ fi
 cat >"$UNIT" <<EOF
 [Unit]
 Description=NVIDIA GPU power limits (persisted; controlled by the local dashboard)
-Documentation=file://$SRC_DIR/README.md
+Documentation=file://$SRC_DIR/../README.md
 After=systemd-modules-load.service nvidia-persistenced.service
 Wants=systemd-modules-load.service
 

@@ -1,0 +1,19 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Local AI Rig
+GenericName=Local inference control panel
+Comment=Open the rigscope panel; closing the window stops the local AI stack
+Exec=sh -c "$HOME/llm/desktop/local-ai-app.sh"
+TryExec=/home/ibrahim/llm/desktop/local-ai-app.sh
+Icon=/home/ibrahim/llm/rigscope/web/static/icons/server.svg
+Terminal=false
+StartupNotify=true
+StartupWMClass=local-ai-rig
+Categories=Utility;Development;
+Keywords=llm;ai;gpu;qwen;comfyui;
+Actions=WithModel;
+
+[Desktop Action WithModel]
+Name=Local AI Rig (load model)
+Exec=sh -c "$HOME/llm/desktop/local-ai-app.sh --start-model"

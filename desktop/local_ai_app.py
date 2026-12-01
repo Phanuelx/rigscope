@@ -23,8 +23,12 @@ HOME = Path.home()
 RIGSCOPE_HOME = Path(os.environ.get("RIGSCOPE_HOME") or (HOME / "llm"))
 DASH = "http://127.0.0.1:8090"
 HELPER = Path("/usr/local/sbin/nvidia-power")
-INSTALL = RIGSCOPE_HOME / "install-power-control.sh"
-ICON = RIGSCOPE_HOME / "static/icons/server.svg"
+REPO = Path(__file__).resolve().parent.parent
+PKG = RIGSCOPE_HOME / "rigscope"
+if not PKG.is_dir():
+    PKG = REPO / "rigscope"
+INSTALL = RIGSCOPE_HOME / "tools" / "install-power-control.sh"
+ICON = PKG / "web/static/icons/server.svg"
 START_MODEL = "--start-model" in sys.argv[1:]
 
 

@@ -114,14 +114,23 @@ def require_root():
         die("this subcommand must run as root (install the sudoers rule first)")
 
 
-def apply_limit(gpu, watts):
-    """Call nvidia-smi for one card; returns (ok, message)."""
+def watts_error(gpu, watts):
+    """Return an error string if watts is not settable on this card."""
     lo, hi = gpu.get("min_w"), gpu.get("max_w")
     if lo is None or hi is None:
-        return False, f"GPU {gpu['index']}: this driver does not report a settable power range"
+        return (f"GPU {gpu['index']}: this driver does not report a settable "
+                "power range")
     if not (lo <= watts <= hi):
-        return False, (f"GPU {gpu['index']}: {watts} W is outside the supported range "
-                       f"{lo:.0f}-{hi:.0f} W")
+        return (f"GPU {gpu['index']}: {watts} W is outside the supported range "
+                f"{lo:.0f}-{hi:.0f} W")
+    return None
+
+
+def apply_limit(gpu, watts):
+    """Call nvidia-smi for one card; returns (ok, message)."""
+    error = watts_error(gpu, watts)
+    if error:
+        return False, error
     try:
         p = subprocess.run(
             ["nvidia-smi", "-i", gpu["uuid"], "-pl", str(watts)],

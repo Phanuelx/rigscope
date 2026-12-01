@@ -1,15 +1,15 @@
 [Unit]
-Description=rigscope — local AI control dashboard
+Description=rigscope - local AI control dashboard
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=simple
-# Change %h/llm if the repo lives elsewhere, and export RIGSCOPE_HOME too.
+# Adjust if the checkout is not at ~/llm; export RIGSCOPE_HOME as well.
 WorkingDirectory=%h/llm
 Environment=PORT=8090
 Environment=RIGSCOPE_HOME=%h/llm
-ExecStart=/usr/bin/python3 %h/llm/dashboard.py
+ExecStart=%h/llm/.venv/bin/python -m rigscope
 Restart=on-failure
 RestartSec=3
 
