@@ -28,3 +28,9 @@ dist/
 
 # personal config
 rigscope.toml
+
+# Local agent skills (installed per machine, not distributed)
+.opencode/skills/
+.claude/skills/
+.agents/skills/
+skills-lock.json
