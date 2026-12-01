@@ -1,0 +1,21 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Weights and llama.cpp builds are large and machine-specific
+models/
+bin/
+*.gguf
+*.ggml
+
+# Runtime state
+presets/*.json
+*.log
+*.pid
+
+# Editor / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store

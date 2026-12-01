@@ -1,0 +1,17 @@
+[Unit]
+Description=llama.cpp server (rigscope preset %i)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/llm
+Environment=RIGSCOPE_HOME=%h/llm
+ExecStart=/usr/bin/python3 %h/llm/run_preset.py %i
+Restart=on-failure
+RestartSec=3
+KillMode=mixed
+TimeoutStopSec=20
+MemoryMax=28G
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,26 @@
+# Example unit for one llama.cpp model. Copy to ~/.config/systemd/user/ and
+# adjust the model, context and flags. The preset system (llm@.service) is the
+# more flexible path; this unit is what the Start button in the dashboard uses
+# in the reference setup.
+[Unit]
+Description=Qwen3.8-27B local inference server (llama.cpp + CUDA)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=%h/llm/examples/start-qwen.sh
+Restart=on-failure
+RestartSec=10
+TimeoutStartSec=600
+TimeoutStopSec=30
+Nice=5
+IOSchedulingClass=best-effort
+IOSchedulingPriority=6
+Environment=MODE=layer
+Environment=CTX=131072
+Environment=PORT=8080
+Environment=REASONING=medium
+
+[Install]
+WantedBy=default.target

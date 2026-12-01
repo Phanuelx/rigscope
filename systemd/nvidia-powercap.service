@@ -1,0 +1,14 @@
+[Unit]
+Description=NVIDIA GPU power limits (persisted; controlled by rigscope)
+After=systemd-modules-load.service nvidia-persistenced.service
+Wants=systemd-modules-load.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# Reads /etc/nvidia-power-limits.json and applies one limit per GPU UUID.
+ExecStart=/usr/local/sbin/nvidia-power apply-saved
+TimeoutStartSec=30
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,17 @@
+[Unit]
+Description=rigscope — local AI control dashboard
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Change %h/llm if the repo lives elsewhere, and export RIGSCOPE_HOME too.
+WorkingDirectory=%h/llm
+Environment=PORT=8090
+Environment=RIGSCOPE_HOME=%h/llm
+ExecStart=/usr/bin/python3 %h/llm/dashboard.py
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target
