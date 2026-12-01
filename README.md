@@ -1,5 +1,7 @@
 # rigscope
 
+[![tests](https://github.com/Phanuelx/rigscope/actions/workflows/tests.yml/badge.svg)](https://github.com/Phanuelx/rigscope/actions/workflows/tests.yml)
+
 Telemetry and control panel for a local AI rig: live GPU/CPU traces, per-card
 watt caps that survive reboots, and llama.cpp model presets — as a Flask app
 with a small vanilla-JS frontend.
@@ -21,7 +23,9 @@ Built and tested on a 2×RTX 3060 (24 GB) box running llama.cpp with CUDA.
 - **GPU power caps** — set watts per card. Values are validated against the
   card's real range, applied through a small privileged helper, persisted by
   **GPU UUID**, and re-applied at boot by `nvidia-powercap.service`.
-- **Stop all** — shuts down ComfyUI, llama.cpp, dsh and the model server in one
+- **Preset-aware controls** — Start/Stop/Restart follow the active `llm@` preset;
+  with nothing running they fall back to a preset or unit named in the config.
+- **Stop all** — shuts down every configured AI unit and orphan process in one
   click while keeping the panel up.
 - **Desktop shell** — opens the panel in a GTK/WebKit window; closing it stops
   every AI unit it can run.
@@ -111,6 +115,7 @@ git clone https://github.com/Phanuelx/rigscope.git ~/llm
 cd ~/llm
 python3 -m venv .venv
 .venv/bin/pip install -e .          # Flask + the rigscope package
+cp rigscope.toml.example rigscope.toml
 ```
 
 Drop a llama.cpp release into `~/llm/bin/llama-b<build>/` and GGUF files into
@@ -130,6 +135,12 @@ systemctl --user enable --now llm-dashboard
 
 The unit runs `.venv/bin/python -m rigscope` from `~/llm`. If the checkout lives
 elsewhere, change `WorkingDirectory`/`ExecStart` and set `RIGSCOPE_HOME`.
+
+Desktop entry (paths resolved at install time, nothing hardcoded):
+
+```bash
+tools/install-desktop.sh
+```
 
 Presets are created in the **Model manager** and stored as
 `$RIGSCOPE_HOME/presets/<name>.json`. A preset may set
@@ -162,6 +173,35 @@ window closes — runs the panel's `stop_all` action and stops the dashboard.
 `--start-model` also loads the model. The launcher sets
 `WEBKIT_DISABLE_DMABUF_RENDERER=1` (WebKitGTK flickers while scrolling on
 NVIDIA) and does not force a GTK theme, so menus follow the system.
+
+## Configuration
+
+Everything below is optional; copy `rigscope.toml.example` to
+`$RIGSCOPE_HOME/rigscope.toml` and override only what you need.
+
+| Section | Keys | Purpose |
+| --- | --- | --- |
+| `server` | `host`, `port` | panel bind address (default `127.0.0.1:8090`) |
+| `llama` | `host`, `default_port`, `binary`, `cudart`, `threads` | endpoint default, preset defaults, llama.cpp discovery |
+| `model` | `unit`, `default_preset` | what Start targets when no preset is active |
+| `harness` | `unit`, `url`, `label` | optional companion service (dsh, …) |
+| `presets` | `unit_prefix` | systemd template for presets (`llm@`) |
+| `dashboard` | `unit` | unit the desktop shell starts/stops |
+| `paths` | `models`, `presets`, `ctx`, `install` | overrides under `RIGSCOPE_HOME` |
+| `power` | `helper`, `state` | privileged helper and its JSON state |
+| `telemetry` | `history_points`, `sample_seconds` | trace length and sampling |
+| `stop` | `units`, `exclude_units`, `markers` | what **Stop all** may terminate |
+
+Environment overrides: `RIGSCOPE_HOME`, `RIGSCOPE_CONFIG`, `RIGSCOPE_HOST`,
+`RIGSCOPE_PORT`. If `llama.binary` is empty, the newest
+`bin/llama-b*/llama-server` is used, so upgrading llama.cpp needs no code change.
+
+Start/Stop behaviour:
+
+1. If an `llm@<preset>` unit is active, the action targets that preset.
+2. Otherwise Stop takes down `model.unit`; Start prefers `model.default_preset`,
+   then falls back to `model.unit`.
+3. With neither configured the action returns a clear error instead of guessing.
 
 ## API
 
@@ -216,11 +256,12 @@ need a GPU or a running llama.cpp.
 
 ## Limitations
 
-- Service names reflect the reference rig: the **Start** button targets
-  `qwen3.8.service`, and `ctx.sh` knows about a specific Qwen unit, Hermes and
-  dsh. Adjust for your stack; the preset path is generic.
 - `examples/ctx-qwen.sh` must be copied to `$RIGSCOPE_HOME/ctx.sh` if you want
-  the Fast/Long buttons.
+  the Fast/Long buttons; the file is specific to the reference Qwen/Hermes/dsh
+  setup. Without it those buttons report the missing path.
+- Preset ports are per-model and editable, but remember that llama.cpp's
+  traditional 8080 may be taken by another project; change `llama.default_port`
+  or the preset's port when that happens.
 - The power helper needs `nvidia-smi` with a writable power limit; some laptop
   and vGPU drivers expose none.
 - Multi-GPU placement is delegated to llama.cpp (`--split-mode layer|tensor`,

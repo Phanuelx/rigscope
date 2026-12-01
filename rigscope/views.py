@@ -1,19 +1,19 @@
 """Server-rendered pages."""
 
-from flask import Blueprint, current_app, render_template
+from flask import Blueprint, render_template
 from markupsafe import Markup
 
-from .config import BUILD, ICONS, RIGSCOPE_HOME, STATIC_DIR
+from . import config
 
 bp = Blueprint("views", __name__)
 
 
 def icon(name):
     """Inline an SVG from web/static/icons (trusted, shipped files)."""
-    if name not in ICONS:
+    if name not in config.ICONS:
         return ""
     try:
-        return Markup((STATIC_DIR / "icons" / f"{name}.svg").read_text().strip())
+        return Markup((config.STATIC_DIR / "icons" / f"{name}.svg").read_text().strip())
     except OSError:
         return ""
 
@@ -22,7 +22,9 @@ def icon(name):
 def index():
     return render_template(
         "index.html",
-        build=BUILD,
-        rigscope_home=str(RIGSCOPE_HOME),
-        port=current_app.config.get("RIGSCOPE_PORT", 8090),
+        build=config.BUILD,
+        rigscope_home=str(config.RIGSCOPE_HOME),
+        port=config.PORT,
+        default_port=config.DEFAULT_LLAMA_PORT,
+        harness_label=config.HARNESS_LABEL,
     )

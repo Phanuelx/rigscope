@@ -11,13 +11,13 @@ import re
 import struct
 from pathlib import Path
 
-from .config import RIGSCOPE_HOME
+from . import config
 
-LLM = RIGSCOPE_HOME
-MODEL_DIRS = [LLM / "models"]
-PRESET_DIR = LLM / "presets"
-LLAMA_SERVER = LLM / "bin/llama-b12441/llama-server"
-CUDART = LLM / "bin/cudart-llama-b12441-bin-ubuntu-cuda-12.8-x64"
+LLM = config.RIGSCOPE_HOME
+MODEL_DIRS = [config.MODELS_DIR]
+PRESET_DIR = config.PRESETS_DIR
+LLAMA_SERVER = config.LLAMA_SERVER
+CUDART = config.CUDART
 
 SPEC_TYPES = ["none", "draft-mtp", "draft-dflash", "draft-dflash2", "draft-dspark",
               "draft-eagle3", "draft-simple", "draft-lilicorr",
@@ -154,13 +154,13 @@ def find_mmproj(models=None):
 def _defaults():
     return {
         "name": "", "model": "", "mmproj": "", "alias": "", "binary": "",
-        "host": "127.0.0.1", "port": 8080, "ctx": 32768,
+        "host": config.LLAMA_HOST, "port": config.DEFAULT_LLAMA_PORT, "ctx": 32768,
         "mode": "layer", "ngl": "", "tensor_split": "",
         "fit": True, "fit_target": 512,
         "cache_k": "q8_0", "cache_v": "q8_0", "flash_attn": "on",
         "spec": "none", "spec_draft_model": "", "spec_n_max": 2,
         "spec_ngl": "all", "spec_cache_k": "q4_0", "spec_cache_v": "q4_0",
-        "parallel": 1, "threads": 10, "reasoning": "default",
+        "parallel": 1, "threads": config.DEFAULT_THREADS, "reasoning": "default",
         "jinja": True, "metrics": True,
         "temp": 1.0, "top_p": 0.95, "top_k": 20, "min_p": 0.0,
         "batch": 0, "ubatch": 0,
@@ -200,7 +200,7 @@ def list_presets():
             continue
         out.append({"name": p.stem,
                     "model": Path(cfg.get("model", "")).name,
-                    "port": cfg.get("port", 8080),
+                    "port": cfg.get("port", config.DEFAULT_LLAMA_PORT),
                     "ctx": cfg.get("ctx"),
                     "mode": cfg.get("mode"),
                     "spec": cfg.get("spec")})
@@ -275,8 +275,10 @@ def build_argv(cfg, binary=None):
 
 def env_for(cfg):
     binary = Path(cfg.get("binary") or LLAMA_SERVER)
-    libdir = binary.parent if binary != LLAMA_SERVER else LLAMA_SERVER.parent
-    env = {"LD_LIBRARY_PATH": f"{libdir}:{CUDART}"}
+    dirs = [str(binary.parent)]
+    if CUDART and Path(CUDART).is_dir() and str(CUDART) not in dirs:
+        dirs.append(str(CUDART))
+    env = {"LD_LIBRARY_PATH": ":".join(dirs)}
     if cfg.get("mode") == "tensor":
         env["GGML_CUDA_DISABLE_GRAPHS"] = "1"
     return env

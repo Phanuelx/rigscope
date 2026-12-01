@@ -99,9 +99,9 @@ def launch():
 
     current = services.active_preset()
     if current and current != name:
-        services._svc_action(f"llm@{current}", "stop")
+        services._svc_action(f"{services.preset_unit(current)}.service", "stop")
     verb = "restart" if current == name else "start"
-    ok, detail = services._svc_action(f"llm@{name}", verb)
+    ok, detail = services._svc_action(f"{services.preset_unit(name)}.service", verb)
     return jsonify(ok=ok, detail=detail, preset=name), (200 if ok else 500)
 
 
@@ -110,7 +110,7 @@ def stop():
     name = (request.get_json(silent=True) or {}).get("name") or services.active_preset()
     if not presets.valid_name(name or ""):
         return jsonify(ok=False, detail="no preset running"), 400
-    ok, detail = services._svc_action(f"llm@{name}", "stop")
+    ok, detail = services._svc_action(f"{services.preset_unit(name)}.service", "stop")
     return jsonify(ok=ok, detail=detail), (200 if ok else 500)
 
 
@@ -129,8 +129,8 @@ def power_set():
 def action_run():
     body = request.get_json(silent=True) or {}
     key = body.get("action")
-    if key == "dsh_url":
-        return jsonify(ok=True, url=services.dsh_url())
+    if key in ("harness_url", "dsh_url"):
+        return jsonify(ok=True, url=services.harness_url())
     if key not in actions.ACTIONS:
         return jsonify(ok=False, detail="unknown action"), 400
     ok, detail = actions.run_action(key)

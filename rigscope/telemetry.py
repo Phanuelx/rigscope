@@ -12,7 +12,7 @@ import threading
 import time
 from pathlib import Path
 
-from .config import HIST_LEN
+from . import config
 from .util import read
 
 _prev = {}
@@ -281,8 +281,8 @@ def sample_forever():
                     _hist.append([])
                 for i, g in enumerate(gpus):
                     _hist[i].append([g.get("util") or 0.0, g.get("temp_c") or 0.0])
-                    if len(_hist[i]) > HIST_LEN:
+                    if len(_hist[i]) > config.HISTORY_POINTS:
                         del _hist[i][0]
         except Exception:
             pass
-        time.sleep(5)
+        time.sleep(config.SAMPLE_SECONDS)

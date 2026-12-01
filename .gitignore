@@ -25,3 +25,6 @@ presets/*.json
 *.egg-info/
 build/
 dist/
+
+# personal config
+rigscope.toml

@@ -20,7 +20,7 @@
   </div>
   <div class="statusline">
     <span class="state" id="s-model"><i class="dot"></i><span>model</span></span>
-    <span class="state" id="s-dsh"><i class="dot"></i><span>dsh</span></span>
+    <span class="state" id="s-dsh"><i class="dot"></i><span>{{ harness_label }}</span></span>
     <span class="gen" id="s-gen">
       <svg class="wave" viewBox="0 0 22 10" aria-hidden="true"><path d="M0 5h4l2-4 3 8 3-6 2 2h4"/></svg>
       generating
@@ -87,7 +87,7 @@
         <div class="rt-row"><span>Mode</span><b id="m-mode">--</b></div>
         <div class="rt-row"><span>Context</span><b id="m-ctx2">--</b></div>
         <div class="rt-row"><span>Endpoint</span><b class="rt-ep">
-          <a href="http://127.0.0.1:8080/" target="_blank" rel="noopener">127.0.0.1:8080</a>
+          <a id="m-endpoint" href="#" target="_blank" rel="noopener">--</a>
           <button class="mini" id="copy-ep" type="button" title="Copy endpoint URL">copy</button>
         </b></div>
         <div class="note" id="action-out" role="status" aria-live="polite"></div>
@@ -103,10 +103,10 @@
           <button data-a="ctx_long" id="btn-long">Long, 131K</button>
         </div></div>
         <div class="ctl-row"><span>Harness</span><div class="btns">
-          <button data-a="dsh_start">Start dsh</button>
-          <button data-a="dsh_restart">Restart</button>
-          <button class="stop" data-a="dsh_stop">Stop</button>
-          <button data-a="open_dsh">Open dsh</button>
+          <button data-a="harness_start">Start {{ harness_label }}</button>
+          <button data-a="harness_restart">Restart</button>
+          <button class="stop" data-a="harness_stop">Stop</button>
+          <button data-a="open_harness">Open {{ harness_label }}</button>
           <button data-a="open_llama">llama.cpp</button>
         </div></div>
         <div class="ctl-row"><span>GPU power</span><div class="btns pl" id="pl-box">
@@ -133,9 +133,9 @@
         <div class="fhead">Model</div>
         <label class="wide">Installed weights<select id="pm-model"></select></label>
         <label>Preset<select id="pm-preset"><option value="">&mdash; new &mdash;</option></select></label>
-        <label>Preset name<input id="pm-name" placeholder="qwen3.8-27b"></label>
-        <label>Alias<input id="pm-alias" placeholder="qwen3.8-27b"></label>
-        <label>Port<input id="pm-port" type="number" value="8080"></label>
+        <label>Preset name<input id="pm-name" placeholder="my-model"></label>
+        <label>Alias<input id="pm-alias" placeholder="my-model"></label>
+        <label>Port<input id="pm-port" type="number" value="{{ default_port }}"></label>
 
         <div class="fhead">Runtime</div>
         <label>Context<input id="pm-ctx" type="number" value="32768"></label>
@@ -177,6 +177,6 @@
   <span>isometric icons by <a href="https://nucleoapp.com/svg-isometric-icons" target="_blank" rel="noopener">Nucleo</a> &middot; build 18 &middot; polling every 2 s</span>
 </footer>
 
-<script>window.RIGSCOPE={home:{{ rigscope_home|tojson }},build:{{ build|tojson }},port:{{ port|tojson }}};</script>
+<script>window.RIGSCOPE={home:{{ rigscope_home|tojson }},build:{{ build|tojson }},port:{{ port|tojson }},label:{{ harness_label|tojson }}};</script>
 <script src="/static/app.js?v={{ build }}" defer></script>
 </body></html>

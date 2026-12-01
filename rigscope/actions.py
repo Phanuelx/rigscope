@@ -1,25 +1,30 @@
-"""The dashboard's fixed action allowlist (no arbitrary command execution)."""
+"""The dashboard's fixed action allowlist (no arbitrary command execution).
+
+The action names are stable; what they target comes from rigscope.toml.
+"""
 
 import threading
 import time
 
-from .services import _ctx, _svc_action, stop_all
+from . import services
+from .services import _ctx, stop_all
 
 _state_lock = threading.Lock()
 _action = {"running": False, "label": "", "detail": "", "ok": None, "at": 0.0}
 
 
 ACTIONS = {
-    "model_start": lambda: _svc_action("qwen3.8", "start"),
-    "model_stop": lambda: _svc_action("qwen3.8", "stop"),
-    "model_restart": lambda: _svc_action("qwen3.8", "restart"),
-    "dsh_start": lambda: _svc_action("dsh-web", "start"),
-    "dsh_stop": lambda: _svc_action("dsh-web", "stop"),
-    "dsh_restart": lambda: _svc_action("dsh-web", "restart"),
+    "model_start": lambda: services.model_action("start"),
+    "model_stop": lambda: services.model_action("stop"),
+    "model_restart": lambda: services.model_action("restart"),
+    "harness_start": lambda: services.harness_action("start"),
+    "harness_stop": lambda: services.harness_action("stop"),
+    "harness_restart": lambda: services.harness_action("restart"),
     "ctx_fast": lambda: _ctx("fast"),
     "ctx_long": lambda: _ctx("long"),
     "stop_all": stop_all,
 }
+
 
 def run_action(key):
     with _state_lock:

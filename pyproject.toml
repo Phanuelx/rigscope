@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "rigscope"
-version = "0.2.0"
+version = "0.3.0"
 description = "Telemetry and control panel for a local AI rig"
 readme = "README.md"
 requires-python = ">=3.11"

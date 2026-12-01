@@ -10,7 +10,7 @@ import os
 import subprocess
 import time
 
-from .config import INSTALL_SCRIPT, POWER_CONF, POWER_HELPER
+from . import config
 
 _saved_cache = {"at": 0.0, "gpus": {}}
 
@@ -20,7 +20,7 @@ def _saved_limits():
     if now - _saved_cache["at"] < 5:
         return _saved_cache["gpus"]
     try:
-        data = json.loads(POWER_CONF.read_text())
+        data = json.loads(config.POWER_STATE.read_text())
         gpus = data.get("gpus") if isinstance(data, dict) else {}
         gpus = gpus if isinstance(gpus, dict) else {}
     except (OSError, json.JSONDecodeError):
@@ -30,24 +30,24 @@ def _saved_limits():
 
 
 def installed():
-    return os.path.exists(POWER_HELPER)
+    return os.path.exists(config.POWER_HELPER)
 
 
 def power_apply(limits=None, reset=None):
     """Change GPU watt caps through the root helper + narrow sudoers rule."""
-    if not os.path.exists(POWER_HELPER):
+    if not os.path.exists(config.POWER_HELPER):
         return False, ("power control is not installed — run:\n"
-                       f"sudo {INSTALL_SCRIPT}")
+                       f"sudo {config.INSTALL_SCRIPT}")
 
     jobs = []
     for gpu in (reset or []):
-        jobs.append([POWER_HELPER, "reset", str(gpu)])
+        jobs.append([config.POWER_HELPER, "reset", str(gpu)])
     for gpu, watts in (limits or {}).items():
         try:
             w = int(round(float(watts)))
         except (TypeError, ValueError):
             return False, f"invalid wattage for GPU {gpu}: {watts!r}"
-        jobs.append([POWER_HELPER, "set", str(gpu), str(w)])
+        jobs.append([config.POWER_HELPER, "set", str(gpu), str(w)])
     if not jobs:
         return False, "nothing to apply"
 

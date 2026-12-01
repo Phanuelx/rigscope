@@ -17,11 +17,12 @@ if [ "$(id -u)" -ne 0 ]; then
   exit 1
 fi
 
-TARGET_USER="${SUDO_USER:-ibrahim}"
-if ! id "$TARGET_USER" >/dev/null 2>&1; then
-  echo "user $TARGET_USER does not exist" >&2
+if [ -z "${SUDO_USER:-}" ] || [ "$SUDO_USER" = "root" ]; then
+  echo "run this as your desktop user: sudo $0" >&2
   exit 1
 fi
+TARGET_USER="$SUDO_USER"
+DASHBOARD_UNIT="${RIGSCOPE_DASHBOARD_UNIT:-llm-dashboard}"
 TARGET_UID="$(id -u "$TARGET_USER")"
 
 SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -100,12 +101,12 @@ nvidia-smi --query-gpu=index,name,power.limit,power.default_limit --format=csv
 
 echo "==> dashboard"
 if runuser -u "$TARGET_USER" -- env XDG_RUNTIME_DIR="/run/user/$TARGET_UID" \
-     systemctl --user is-active --quiet llm-dashboard.service 2>/dev/null; then
+     systemctl --user is-active --quiet "$DASHBOARD_UNIT.service" 2>/dev/null; then
   runuser -u "$TARGET_USER" -- env XDG_RUNTIME_DIR="/run/user/$TARGET_UID" \
-    systemctl --user restart llm-dashboard.service && \
-    echo "    restarted on http://127.0.0.1:8090"
+    systemctl --user restart "$DASHBOARD_UNIT.service" && \
+    echo "    restarted on http://127.0.0.1:${PORT:-8090}"
 else
-  echo "    dashboard is stopped; start it with: systemctl --user start llm-dashboard"
+  echo "    dashboard is stopped; start it with: systemctl --user start $DASHBOARD_UNIT"
 fi
 
 echo

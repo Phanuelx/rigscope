@@ -1,0 +1,56 @@
+# rigscope configuration. Copy to $RIGSCOPE_HOME/rigscope.toml and edit.
+# Every key is optional; missing keys use the defaults shown here.
+
+[server]
+host = "127.0.0.1"
+port = 8090
+
+[llama]
+# Base used when no preset is running, and the default for new presets.
+host = "127.0.0.1"
+default_port = 8080
+# Empty = newest $RIGSCOPE_HOME/bin/llama-b*/llama-server
+binary = ""
+# Empty = newest $RIGSCOPE_HOME/bin/cudart-*
+cudart = ""
+threads = 10
+
+[model]
+# User unit started by Start when no preset is active (for example "qwen3.8").
+unit = ""
+# Or a preset name to start instead.
+default_preset = ""
+
+[harness]
+# Optional companion service (for example "dsh-web").
+unit = ""
+url = "http://127.0.0.1:3080"
+label = "harness"
+
+[presets]
+# systemd template unit used for presets (llm@foo -> llm@.service).
+unit_prefix = "llm@"
+
+[dashboard]
+unit = "llm-dashboard"
+
+[paths]
+# Empty values default to $RIGSCOPE_HOME/{models,presets,ctx}.
+models = ""
+presets = ""
+ctx = ""
+install = ""
+
+[power]
+helper = "/usr/local/sbin/nvidia-power"
+state = "/etc/nvidia-power-limits.json"
+
+[telemetry]
+history_points = 48
+sample_seconds = 5
+
+[stop]
+units = ["llm@", "comfyui", "qwen", "ollama", "vllm"]
+exclude_units = ["llm-dashboard"]
+markers = ["llama-server", "llama.cpp", "comfyui", "vllm", "ollama",
+           "sd-webui", "stable-diffusion", "text-generation-inference", "kobold"]

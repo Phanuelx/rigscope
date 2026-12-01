@@ -6,7 +6,7 @@ window stops everything the rig can run (model server, ComfyUI, dsh, the
 dashboard itself) so nothing keeps listening in the background.
 
 Flags:
-    --start-model   also start the Qwen model server on launch
+    --start-model   also start the configured model on launch
 """
 
 import json
@@ -19,16 +19,15 @@ import time
 import urllib.request
 from pathlib import Path
 
-HOME = Path.home()
-RIGSCOPE_HOME = Path(os.environ.get("RIGSCOPE_HOME") or (HOME / "llm"))
-DASH = "http://127.0.0.1:8090"
-HELPER = Path("/usr/local/sbin/nvidia-power")
-REPO = Path(__file__).resolve().parent.parent
-PKG = RIGSCOPE_HOME / "rigscope"
-if not PKG.is_dir():
-    PKG = REPO / "rigscope"
-INSTALL = RIGSCOPE_HOME / "tools" / "install-power-control.sh"
-ICON = PKG / "web/static/icons/server.svg"
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from rigscope import config
+
+DASH = config.SERVER_URL
+HELPER = config.POWER_HELPER
+INSTALL = config.INSTALL_SCRIPT
+ICON = config.STATIC_DIR / "icons" / "server.svg"
+DASH_UNIT = f"{config.DASHBOARD_UNIT}.service"
 START_MODEL = "--start-model" in sys.argv[1:]
 
 
@@ -53,7 +52,7 @@ def api(path, payload=None, timeout=2.0):
 
 
 def dashboard_active():
-    p = sh("systemctl", "--user", "is-active", "--quiet", "llm-dashboard.service")
+    p = sh("systemctl", "--user", "is-active", "--quiet", DASH_UNIT)
     return bool(p and p.returncode == 0)
 
 
@@ -70,7 +69,7 @@ def wait_dashboard(seconds=15.0):
 
 def start_dashboard():
     if not dashboard_active():
-        sh("systemctl", "--user", "start", "llm-dashboard.service", timeout=45)
+        sh("systemctl", "--user", "start", DASH_UNIT, timeout=45)
     if not wait_dashboard():
         log("dashboard did not come up on " + DASH)
         return False
@@ -128,14 +127,15 @@ def stop_everything():
     units = [u[:-8] for u in sh("systemctl", "--user", "list-units", "--type=service",
                                 "--state=running", "--no-legend", "--plain").stdout.split()
              if u.endswith(".service")]
-    ai = [u for u in units if u.split("@")[0].startswith(
-        ("llm@", "comfyui", "qwen", "dsh-web", "ollama", "vllm"))]
+    excluded = {f"{u}.service" for u in config.STOP_EXCLUDE_UNITS}
+    ai = [u for u in units
+          if u not in excluded and u.startswith(config.STOP_UNITS)]
     if ai:
         sh("systemctl", "--user", "stop", *ai, timeout=30)
         log("stopped: " + ", ".join(ai))
 
     # 3. take the dashboard down last
-    sh("systemctl", "--user", "stop", "llm-dashboard.service", timeout=20)
+    sh("systemctl", "--user", "stop", DASH_UNIT, timeout=20)
 
 
 def run_browser_fallback():

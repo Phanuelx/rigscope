@@ -44,4 +44,9 @@ def test_build_argv_per_preset_binary():
 
 def test_env_for_uses_binary_dir():
     env = presets.env_for({"binary": "/opt/llama/llama-server"})
-    assert env["LD_LIBRARY_PATH"].startswith("/opt/llama:")
+    assert "/opt/llama" in env["LD_LIBRARY_PATH"].split(":")
+
+
+def test_default_port_comes_from_config(monkeypatch):
+    monkeypatch.setattr(presets.config, "DEFAULT_LLAMA_PORT", 9123)
+    assert presets._defaults()["port"] == 9123

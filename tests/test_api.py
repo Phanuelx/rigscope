@@ -30,6 +30,7 @@ def test_stats_shape(client):
     for key in ("cpu", "mem", "disk", "gpus", "gpu_hist",
                 "llm", "services", "action", "power_installed"):
         assert key in data
+    assert {"model", "harness", "llm"} <= data["services"].keys()
 
 
 def test_models_and_presets(client):

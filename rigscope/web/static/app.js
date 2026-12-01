@@ -1,5 +1,7 @@
 const $=id=>document.getElementById(id);
 const RIG_HOME=(window.RIGSCOPE||{}).home||"~/llm";
+let LAST_ENDPOINT="";
+const HARNESS_LABEL=(window.RIGSCOPE||{}).label||"harness";
 const fmtB=b=>{if(b==null)return"--";const u=["B","KB","MB","GB","TB"];let i=0;
   while(b>=1024&&i<u.length-1){b/=1024;i++}return b.toFixed(i?1:0)+" "+u[i]};
 const fmtR=b=>{if(b==null)return"--";const k=b*8;return k>=1e9?(k/1e9).toFixed(1)+" Gb/s"
@@ -338,7 +340,8 @@ $("fx-toggle").addEventListener("click",()=>
 
 $("copy-ep").addEventListener("click",async()=>{
   const b=$("copy-ep");
-  try{await navigator.clipboard.writeText("http://127.0.0.1:8080/");
+  try{if(!LAST_ENDPOINT)throw new Error("no endpoint");
+    await navigator.clipboard.writeText(LAST_ENDPOINT+"/");
     b.textContent="copied";setTimeout(()=>{b.textContent="copy"},1200);
   }catch(e){b.textContent="n/a"}
 });
@@ -412,11 +415,12 @@ async function tick(){
   let s; try{ s=await (await fetch("/api/stats")).json() }catch(e){ return }
   // header
   const up=$("s-model"), dp=$("s-dsh");
-  const llmUp=(s.services.llm&&s.services.llm.active)||s.services["qwen3.8"].active;
+  const hz=s.services.harness||{};
+  const llmUp=(s.services.llm&&s.services.llm.active)||(s.services.model&&s.services.model.active);
   up.querySelector(".dot").className="dot "+(llmUp?"up":"down");
   up.querySelector("span").textContent="model "+(llmUp?"up":"down");
-  dp.querySelector(".dot").className="dot "+(s.services["dsh-web"].active?"up":"down");
-  dp.querySelector("span").textContent="dsh "+(s.services["dsh-web"].active?"up":"down");
+  dp.querySelector(".dot").className="dot "+(hz.active?"up":"down");
+  dp.querySelector("span").textContent=HARNESS_LABEL+" "+(hz.active?"up":"down");
   const d=Math.floor(s.uptime);
   set("s-uptime",`up ${Math.floor(d/86400)}d ${Math.floor(d%86400/3600)}h ${Math.floor(d%3600/60)}m`);
   const busy=(s.llm.metrics?.requests_processing||0)>0;
@@ -459,13 +463,17 @@ async function tick(){
   set("m-ctx2",s.llm.ctx?Number(s.llm.ctx).toLocaleString()+" tokens":"--");
   set("m-mode",s.llm.mode||"--");
   set("m-name",s.llm.model||"--");
+  LAST_ENDPOINT=s.llm.endpoint||LAST_ENDPOINT;
+  const ep=$("m-endpoint");
+  if(LAST_ENDPOINT){ep.href=LAST_ENDPOINT+"/";ep.textContent=LAST_ENDPOINT.replace(/^https?:\/\//,"");}
+  else{ep.removeAttribute("href");ep.textContent="--";}
 
   $("btn-fast").classList.toggle("sel",s.llm.mode==="tensor");
   $("btn-long").classList.toggle("sel",s.llm.mode==="layer");
   // action state
   const a=s.action;
   document.querySelectorAll("button[data-a]").forEach(b=>{
-    if(b.dataset.a==="open_dsh"||b.dataset.a==="open_llama")return;
+    if(b.dataset.a==="open_harness"||b.dataset.a==="open_llama")return;
     b.disabled=a.running;
   });
   if(a.running)$("action-out").textContent="Working: "+a.label.replace(/_/g," ")+"…";
@@ -476,13 +484,16 @@ async function tick(){
 document.addEventListener("click",async e=>{
   const b=e.target.closest("button[data-a]"); if(!b) return;
   const a=b.dataset.a;
-  if(a==="open_dsh"){
+  if(a==="open_harness"){
     const r=await (await fetch("/api/action",{method:"POST",
       headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({action:"dsh_url"})})).json();
+      body:JSON.stringify({action:"harness_url"})})).json();
     window.open(r.url,"_blank"); return;
   }
-  if(a==="open_llama"){window.open("http://127.0.0.1:8080/","_blank");return}
+  if(a==="open_llama"){
+    if(LAST_ENDPOINT)window.open(LAST_ENDPOINT+"/","_blank");
+    return;
+  }
   if(a==="stop_all" && !confirm("Stop every local AI service?\n\nComfyUI, llama.cpp, the model server and the harness will be shut down. The dashboard itself stays up."))return;
   const r=await (await fetch("/api/action",{method:"POST",
     headers:{"Content-Type":"application/json"},

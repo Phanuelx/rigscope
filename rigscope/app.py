@@ -1,12 +1,11 @@
 """Flask application factory and development entry point."""
 
-import os
 import threading
 
 from flask import Flask, jsonify, request
 
 from . import api, telemetry, views
-from .config import PORT, WEB_DIR
+from . import config
 
 _sampler = None
 _sampler_lock = threading.Lock()
@@ -24,11 +23,11 @@ def _start_sampler():
 def create_app(testing=False):
     app = Flask(
         __name__,
-        static_folder=str(WEB_DIR / "static"),
+        static_folder=str(config.STATIC_DIR),
         static_url_path="/static",
-        template_folder=str(WEB_DIR / "templates"),
+        template_folder=str(config.TEMPLATE_DIR),
     )
-    app.config.update(TESTING=testing, RIGSCOPE_PORT=int(os.environ.get("PORT", PORT)))
+    app.config.update(TESTING=testing, RIGSCOPE_PORT=config.PORT)
     app.json.sort_keys = False
 
     app.register_blueprint(views.bp)
@@ -48,6 +47,5 @@ def create_app(testing=False):
 
 def main():
     app = create_app()
-    port = int(os.environ.get("PORT", PORT))
-    app.run(host="127.0.0.1", port=port, threaded=True, use_reloader=False)
+    app.run(host=config.HOST, port=config.PORT, threaded=True, use_reloader=False)
     return 0

@@ -3,7 +3,7 @@
 # more flexible path; this unit is what the Start button in the dashboard uses
 # in the reference setup.
 [Unit]
-Description=Qwen3.8-27B local inference server (llama.cpp + CUDA)
+Description=Example model server (llama.cpp + CUDA)
 After=network-online.target
 Wants=network-online.target
 
