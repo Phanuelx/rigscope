@@ -26,6 +26,8 @@ include = ["rigscope*"]
   "templates/*.html",
   "static/*.css",
   "static/js/*.js",
+  "static/js/designs/*.js",
+  "static/*.html",
   "static/icons/*.svg",
   "static/fonts/*.woff2",
 ]
