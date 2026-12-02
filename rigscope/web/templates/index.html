@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark">
-<title>Local inference rig</title>
+<title>rigscope</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%23000000'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23ffb340' stroke-width='1.5'/%3E%3Ccircle cx='16' cy='16' r='2.2' fill='%23ece9e2'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/static/app.css?v={{ build }}"></head>
 <body>
@@ -15,7 +15,7 @@
     </svg>
     <div class="brand-text">
       <h1>Local inference rig</h1>
-      <span>2&times; RTX 3060 &middot; 24 GB &middot; i5-14400F</span>
+      <span id="rig-sub">&nbsp;</span>
     </div>
   </div>
   <div class="statusline">
@@ -33,10 +33,7 @@
 <main>
   <div class="sect"><span>Live</span><i></i></div>
 
-  <section class="stage" aria-label="Graphics cards">
-    <article class="gpu" id="gpu0"></article>
-    <article class="gpu" id="gpu1"></article>
-  </section>
+  <section class="stage" id="gpus" aria-label="Graphics cards"></section>
 
   <section class="strip" aria-label="System">
     <div class="cell">
@@ -109,9 +106,8 @@
           <button data-a="open_harness">Open {{ harness_label }}</button>
           <button data-a="open_llama">llama.cpp</button>
         </div></div>
-        <div class="ctl-row"><span>GPU power</span><div class="btns pl" id="pl-box">
-          <label class="plf">GPU 0<input id="pl-0" type="number" inputmode="numeric" step="5"><em>W</em></label>
-          <label class="plf">GPU 1<input id="pl-1" type="number" inputmode="numeric" step="5"><em>W</em></label>
+        <div class="ctl-row" id="pl-row"><span>GPU power</span><div class="btns pl" id="pl-box">
+          <span class="pl-inputs" id="pl-inputs"></span>
           <button class="go" id="pl-apply" type="button">Apply</button>
           <button id="pl-reset" type="button" title="Restore each card's factory power limit">Default</button>
         </div></div>
@@ -141,9 +137,9 @@
         <label>Context<input id="pm-ctx" type="number" value="32768"></label>
         <label>Mode<select id="pm-mode"></select></label>
         <label>GPU layers<input id="pm-ngl" value="all"></label>
-        <label>Tensor split<input id="pm-tsplit" value="0.40,0.60"></label>
+        <label>Tensor split<input id="pm-tsplit" placeholder="auto"></label>
         <label>Fit target (MiB)<input id="pm-fit" type="number" value="512"></label>
-        <label>Threads<input id="pm-threads" type="number" value="10"></label>
+        <label>Threads<input id="pm-threads" type="number" min="0" placeholder="auto"{% if threads %} value="{{ threads }}"{% endif %}></label>
 
         <div class="fhead">Cache &amp; speculation</div>
         <label>KV cache K<select id="pm-ck"></select></label>
@@ -174,9 +170,9 @@
 
 <footer>
   <span id="f-left">--</span>
-  <span>isometric icons by <a href="https://nucleoapp.com/svg-isometric-icons" target="_blank" rel="noopener">Nucleo</a> &middot; build {{ build }} &middot; polling every 2 s</span>
+  <span>isometric icons by <a href="https://nucleoapp.com/svg-isometric-icons" target="_blank" rel="noopener">Nucleo</a> &middot; build {{ build }} &middot; <span id="f-mode">connecting&hellip;</span></span>
 </footer>
 
 <script>window.RIGSCOPE={home:{{ rigscope_home|tojson }},build:{{ build|tojson }},port:{{ port|tojson }},label:{{ harness_label|tojson }}};</script>
-<script src="/static/app.js?v={{ build }}" defer></script>
+<script type="module" src="/static/js/main.js?v={{ build }}"></script>
 </body></html>

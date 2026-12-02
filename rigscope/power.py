@@ -6,68 +6,80 @@ helper re-validates the wattage against the card's real range.
 """
 
 import json
-import os
-import subprocess
+import threading
 import time
 
-from . import config
 
-_saved_cache = {"at": 0.0, "gpus": {}}
+class PowerControl:
+    def __init__(self, settings, shell, cache_seconds=5.0):
+        self.settings = settings
+        self.shell = shell
+        self.cache_seconds = cache_seconds
+        self._cache = {"at": None, "gpus": {}}
+        self._lock = threading.Lock()
 
-def _saved_limits():
-    """Persisted per-GPU watt caps, keyed by UUID (cheap; cached ~5 s)."""
-    now = time.time()
-    if now - _saved_cache["at"] < 5:
-        return _saved_cache["gpus"]
-    try:
-        data = json.loads(config.POWER_STATE.read_text())
-        gpus = data.get("gpus") if isinstance(data, dict) else {}
-        gpus = gpus if isinstance(gpus, dict) else {}
-    except (OSError, json.JSONDecodeError):
-        gpus = {}
-    _saved_cache.update(at=now, gpus=gpus)
-    return gpus
+    def installed(self):
+        return self.settings.power_helper.exists()
 
-
-def installed():
-    return os.path.exists(config.POWER_HELPER)
-
-
-def power_apply(limits=None, reset=None):
-    """Change GPU watt caps through the root helper + narrow sudoers rule."""
-    if not os.path.exists(config.POWER_HELPER):
-        return False, ("power control is not installed — run:\n"
-                       f"sudo {config.INSTALL_SCRIPT}")
-
-    jobs = []
-    for gpu in (reset or []):
-        jobs.append([config.POWER_HELPER, "reset", str(gpu)])
-    for gpu, watts in (limits or {}).items():
+    def saved(self):
+        """Persisted per-GPU watt caps, keyed by UUID (cheap; cached a few seconds)."""
+        now = time.monotonic()
+        with self._lock:
+            at = self._cache["at"]
+            if at is not None and now - at < self.cache_seconds:
+                return self._cache["gpus"]
         try:
-            w = int(round(float(watts)))
-        except (TypeError, ValueError):
-            return False, f"invalid wattage for GPU {gpu}: {watts!r}"
-        jobs.append([config.POWER_HELPER, "set", str(gpu), str(w)])
-    if not jobs:
-        return False, "nothing to apply"
+            data = json.loads(self.settings.power_state.read_text())
+            gpus = data.get("gpus") if isinstance(data, dict) else {}
+            gpus = gpus if isinstance(gpus, dict) else {}
+        except (OSError, json.JSONDecodeError):
+            gpus = {}
+        with self._lock:
+            self._cache.update(at=now, gpus=gpus)
+        return gpus
 
-    done, failed = [], []
-    for cmd in jobs:
-        try:
-            p = subprocess.run(["sudo", "-n", *cmd],
-                               capture_output=True, text=True, timeout=25)
-        except (subprocess.SubprocessError, OSError) as e:
-            failed.append(str(e))
-            continue
-        out = (p.stdout + p.stderr).strip()
-        if p.returncode == 0:
-            done.append(out.splitlines()[0] if out else "ok")
-        else:
-            failed.append(out or f"exit code {p.returncode}")
-    _saved_cache["at"] = 0.0            # refresh caps on the next tick
-    if failed:
-        detail = " · ".join(failed)[-600:]
-        if "password" in detail.lower() or "no tty" in detail.lower():
-            detail += f"\nrun: sudo {INSTALL_SCRIPT}"
-        return False, detail
-    return True, " · ".join(done)[-600:]
+    def annotate(self, gpus):
+        """Add each card's saved target (``target_w``, ``saved``) to GPU readings."""
+        saved = self.saved()
+        out = []
+        for g in gpus:
+            target = (saved.get(g.get("uuid")) or {}).get("limit_w")
+            out.append(dict(g, target_w=target, saved=target is not None))
+        return out
+
+    def apply(self, limits=None, reset=None):
+        """Change GPU watt caps through the root helper + narrow sudoers rule."""
+        helper = self.settings.power_helper
+        install = self.settings.install_script
+        if not helper.exists():
+            return False, ("power control is not installed — run:\n"
+                           f"sudo {install}")
+
+        jobs = []
+        for gpu in (reset or []):
+            jobs.append([str(helper), "reset", str(gpu)])
+        for gpu, watts in (limits or {}).items():
+            try:
+                w = int(round(float(watts)))
+            except (TypeError, ValueError):
+                return False, f"invalid wattage for GPU {gpu}: {watts!r}"
+            jobs.append([str(helper), "set", str(gpu), str(w)])
+        if not jobs:
+            return False, "nothing to apply"
+
+        done, failed = [], []
+        for cmd in jobs:
+            r = self.shell.run(["sudo", "-n", *cmd], timeout=25)
+            out = (r.stdout + r.stderr).strip()
+            if r.ok:
+                done.append(out.splitlines()[0] if out else "ok")
+            else:
+                failed.append(out or f"exit code {r.code}")
+        with self._lock:
+            self._cache["at"] = None            # re-read the saved caps next time
+        if failed:
+            detail = " · ".join(failed)[-600:]
+            if "password" in detail.lower() or "no tty" in detail.lower():
+                detail += f"\nrun: sudo {install}"
+            return False, detail
+        return True, " · ".join(done)[-600:]
