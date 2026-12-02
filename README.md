@@ -15,10 +15,15 @@ and any number of GPUs (none included). NVIDIA cards are read through
 
 ## Features
 
-- **GPU telemetry** — one card per detected GPU (NVIDIA, AMD): utilisation,
-  VRAM, temperature, fan, clocks, live power draw vs. configured cap, per-card
-  48-sample traces. History is sampled server-side every 5 s so the graphs are
-  populated on load.
+- **Rig summary** — the whole machine in one row: average GPU load, VRAM used
+  of total, GPU power draw against the sum of caps, the hottest card, CPU and
+  memory.
+- **GPU telemetry** — one card per detected GPU (NVIDIA, AMD): load, VRAM,
+  temperature, fan, clock, power draw against its cap, and a 48-sample
+  load/temperature trace. History is sampled server-side every 5 s so the
+  graphs are populated on load. Two views: compact tiles for big rigs, or
+  detailed cards with an isometric illustration driven by live load (the
+  default for one or two GPUs; the choice is remembered per browser).
 - **Live updates** — one server-side sampler pushes each snapshot to every open
   tab over Server-Sent Events; more tabs cost nothing extra on the machine.
 - **System strip** — CPU per-core load (grouped beyond 64 bars, so 4 or 256
@@ -28,9 +33,11 @@ and any number of GPUs (none included). NVIDIA cards are read through
 - **Model manager** — scans `$RIGSCOPE_HOME/models`, edits llama.cpp presets
   (context, split mode, KV cache, speculation, sampling), launches them through
   `llm@<preset>.service`, and tails the server log inline.
-- **GPU power caps** — set watts per card. Values are validated against the
-  card's real range, applied through a small privileged helper, persisted by
-  **GPU UUID**, and re-applied at boot by `nvidia-powercap.service`.
+- **GPU power caps** — type a wattage into a card and press Enter or
+  **Apply caps** (Escape reverts; only changed cards are sent). Values are
+  validated against the card's real range, applied through a small privileged
+  helper, persisted by **GPU UUID**, and re-applied at boot by
+  `nvidia-powercap.service`.
 - **Preset-aware controls** — Start/Stop/Restart follow the active `llm@` preset;
   with nothing running they fall back to a preset or unit named in the config.
 - **Stop all** — shuts down every configured AI unit and orphan process in one
@@ -108,8 +115,8 @@ rigscope/
 │       ├── templates/index.html
 │       └── static/
 │           ├── app.css, icons/, fonts/
-│           └── js/       main, api (live feed), gpus, gpu-art, system,
-│                         power, control, presets, fx, util
+│           └── js/       main, api (live feed), summary, gpus, gpu-art,
+│                         trace, system, power, control, presets, fx, util
 ├── dashboard.py          compatibility entry point (python -m rigscope is canonical)
 ├── run_preset.py         systemd launcher for a preset
 ├── llmcfg.py             compatibility shim over rigscope.presets
@@ -197,7 +204,7 @@ Installs:
   helper, without a password;
 - `nvidia-powercap.service` — re-applies `/etc/nvidia-power-limits.json` at boot.
 
-Settings then survive reboots; **Default** restores the factory limit.
+Settings then survive reboots; **Factory** restores the factory limits.
 
 ### Desktop shell
 
@@ -305,6 +312,10 @@ client and helper, page rendering, static assets and API shapes.
   revalidated.
 - The UI is ink-on-black with one amber accent; fonts (Silkscreen, JetBrains
   Mono, Inter) and icons are bundled under `web/static`, so it works offline.
+  The masthead shows whether the page is live, polling or paused; destructive
+  controls sit in a separate danger zone. The layout holds from phones to wide
+  screens and honours `prefers-reduced-motion` (and the FX toggle).
+- The screenshot above uses sample data.
 
 ## Limitations
 

@@ -1,5 +1,5 @@
 /* Model manager: GGUF picker, preset editor, launch/stop and the server log. */
-import {$,options} from "./util.js";
+import {$,set,options} from "./util.js";
 import {getJSON,postJSON} from "./api.js";
 
 let PM={models:[],mmproj:null}, refresh=()=>{};
@@ -54,6 +54,7 @@ async function log(){
   if(document.hidden)return;
   const cur=$("pm-preset").value;
   let d; try{d=await getJSON("/api/logs"+(cur?"?name="+encodeURIComponent(cur):""))}catch(e){return}
+  set("pm-log-name",cur||"");
   const el=$("pm-log"),stick=el.scrollTop+el.clientHeight>=el.scrollHeight-40;
   el.textContent=d.log||"waiting for output…";
   el.classList.toggle("empty",!d.log);
