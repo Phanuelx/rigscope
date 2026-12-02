@@ -1,9 +1,9 @@
 /* GPU cards, however many the machine has (none included).
 
    Two views share one card body (figures, VRAM, trace, power with an inline
-   cap input): "compact" tiles for big rigs and "detailed" cards that add the
-   isometric illustration. The choice is remembered per browser; without one,
-   rigs with more than two GPUs start compact. */
+   cap input): "detailed" cards with the isometric illustration (the default)
+   and "compact" tiles that fit many GPUs per row. The choice is remembered
+   per browser. */
 import {$,set,esc,gpuShort} from "./util.js";
 import {gpuISO} from "./gpu-art.js";
 import {traceMarkup,drawTrace} from "./trace.js";
@@ -16,8 +16,8 @@ const gb=mib=>mib==null?"--":(mib/1024).toFixed(mib>=10240?0:1);
 
 function storedView(){try{return localStorage.getItem(KEY)}catch(e){return null}}
 
-export function currentView(count){
-  return view||storedView()||(count>2?"compact":"detailed");
+export function currentView(){
+  return view||storedView()||"detailed";
 }
 
 export function setView(v){
@@ -110,12 +110,12 @@ function update(el,g,slot,hist,mode){
 export function renderGpus(gpus,hist,powerInstalled){
   const stage=$("gpus"); if(!stage)return;
   gpus=gpus||[];
-  const mode=currentView(gpus.length);
+  const mode=currentView();
   stage.dataset.view=mode;
   stage.classList.toggle("single",gpus.length===1);
   set("gpu-count",gpus.length?String(gpus.length):"");
   const seg=document.querySelector(".gpus-panel .seg"); if(seg)seg.hidden=!gpus.length;
-  for(const [id,v] of [["view-compact","compact"],["view-detailed","detailed"]]){
+  for(const [id,v] of [["view-detailed","detailed"],["view-compact","compact"]]){
     const b=$(id); if(b)b.setAttribute("aria-pressed",String(mode===v));
   }
   if(!gpus.length){

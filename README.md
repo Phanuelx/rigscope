@@ -21,9 +21,9 @@ and any number of GPUs (none included). NVIDIA cards are read through
 - **GPU telemetry** — one card per detected GPU (NVIDIA, AMD): load, VRAM,
   temperature, fan, clock, power draw against its cap, and a 48-sample
   load/temperature trace. History is sampled server-side every 5 s so the
-  graphs are populated on load. Two views: compact tiles for big rigs, or
-  detailed cards with an isometric illustration driven by live load (the
-  default for one or two GPUs; the choice is remembered per browser).
+  graphs are populated on load. Two views: detailed cards with an isometric
+  illustration driven by live load (the default), or compact tiles that fit
+  many GPUs per row; the choice is remembered per browser.
 - **Live updates** — one server-side sampler pushes each snapshot to every open
   tab over Server-Sent Events; more tabs cost nothing extra on the machine.
 - **System strip** — CPU per-core load (grouped beyond 64 bars, so 4 or 256
