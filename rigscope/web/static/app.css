@@ -355,7 +355,7 @@ footer{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;paddin
   .danger-zone{flex-direction:column;align-items:flex-start}
 }
 @media (prefers-reduced-motion:reduce){
-  .blades,.gen .wave path,.live .dot{animation:none!important}
+  .iso *,.gen .wave path,.live .dot{animation:none!important}
   .summary,.gpus-panel,.strip,.console,.manager{animation:none}
   .meter i,.spectrum i,.gpu::after{transition:none}
 }
@@ -374,7 +374,6 @@ footer{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;paddin
 .iso .haze{animation:heat 4.6s ease-in-out infinite}
 .iso .flow{stroke-dasharray:5 8;animation:dash-flow 1.3s linear infinite}
 .iso .rim{animation:rim-pulse 3.2s ease-in-out infinite}
-body.nofx .iso *,body.nofx .live .dot{animation:none!important}
 @keyframes iso-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
 @keyframes air-rise{0%{transform:translateY(0);opacity:0}18%{opacity:.75}
   100%{transform:translateY(-30px);opacity:0}}

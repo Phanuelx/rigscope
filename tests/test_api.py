@@ -25,7 +25,7 @@ def test_static_assets(client):
     assert js.status_code == 200 and b"live(" in js.data
     assert js.headers["Cache-Control"] == "no-cache"
     for name in ("api", "util", "gpus", "gpu-art", "trace", "summary", "system", "power",
-                 "control", "presets", "fx"):
+                 "control", "presets"):
         assert client.get(f"/static/js/{name}.js").status_code == 200, name
     for design in ("rtx3090", "rtx3060", "rtx5060ti"):
         r = client.get(f"/static/js/designs/{design}.js")

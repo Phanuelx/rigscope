@@ -122,7 +122,7 @@ rigscope/
 │           ├── app.css, icons/, fonts/
 │           ├── gpu-designs.html   preview of every GPU illustration
 │           └── js/       main, api (live feed), summary, gpus, gpu-art,
-│                         trace, system, power, control, presets, fx, util;
+│                         trace, system, power, control, presets, util;
 │                         designs/ (one file per GPU illustration)
 ├── dashboard.py          compatibility entry point (python -m rigscope is canonical)
 ├── run_preset.py         systemd launcher for a preset
@@ -321,7 +321,8 @@ client and helper, page rendering, static assets and API shapes.
   Mono, Inter) and icons are bundled under `web/static`, so it works offline.
   The masthead shows whether the page is live, polling or paused; destructive
   controls sit in a separate danger zone. The layout holds from phones to wide
-  screens and honours `prefers-reduced-motion` (and the FX toggle).
+  screens. Animations are always on, except when the system asks for
+  reduced motion (`prefers-reduced-motion`).
 - The screenshot above uses sample data.
 
 ## GPU designs
