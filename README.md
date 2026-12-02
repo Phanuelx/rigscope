@@ -24,6 +24,11 @@ and any number of GPUs (none included). NVIDIA cards are read through
   graphs are populated on load. Two views: detailed cards with an isometric
   illustration driven by live load (the default), or compact tiles that fit
   many GPUs per row; the choice is remembered per browser.
+- **Card illustrations per model** — the RTX 3090, RTX 3060 and RTX 5060 Ti
+  each have their own drawing; every other GPU (other NVIDIA models, AMD, …)
+  gets a brand-neutral generic card. All are drawn at one scale, so a 3-slot
+  3090 looks bigger than a compact 5060 Ti. Fans spin with fan speed and load,
+  lights brighten with load, and heat haze and glow follow temperature.
 - **Live updates** — one server-side sampler pushes each snapshot to every open
   tab over Server-Sent Events; more tabs cost nothing extra on the machine.
 - **System strip** — CPU per-core load (grouped beyond 64 bars, so 4 or 256
@@ -115,8 +120,10 @@ rigscope/
 │       ├── templates/index.html
 │       └── static/
 │           ├── app.css, icons/, fonts/
+│           ├── gpu-designs.html   preview of every GPU illustration
 │           └── js/       main, api (live feed), summary, gpus, gpu-art,
-│                         trace, system, power, control, presets, fx, util
+│                         trace, system, power, control, presets, fx, util;
+│                         designs/ (one file per GPU illustration)
 ├── dashboard.py          compatibility entry point (python -m rigscope is canonical)
 ├── run_preset.py         systemd launcher for a preset
 ├── llmcfg.py             compatibility shim over rigscope.presets
@@ -316,6 +323,37 @@ client and helper, page rendering, static assets and API shapes.
   controls sit in a separate danger zone. The layout holds from phones to wide
   screens and honours `prefers-reduced-motion` (and the FX toggle).
 - The screenshot above uses sample data.
+
+## GPU designs
+
+![GPU designs at one scale](docs/gpu-designs.png)
+
+The illustrations are SVG built in the browser by one renderer,
+`rigscope/web/static/js/gpu-art.js`, from a small spec per design:
+
+```
+rigscope/web/static/js/
+├── gpu-art.js            renderer, shared scale, model matching
+└── designs/
+    ├── rtx3090.js        RTX 3090 (3-slot, triple fan)
+    ├── rtx3060.js        RTX 3060 (2-slot, dual fan)
+    ├── rtx5060ti.js      RTX 5060 Ti (compact, ring fans)
+    └── generic.js        every other GPU
+```
+
+A design file exports a spec (card size in drawing units of about 0.62 per mm,
+fans, shroud colours, fin spacing, circuit-board start, power sockets,
+backplate, bracket, light strip), a `match` regular expression against the
+GPU name, and an optional `decorate(k)` that returns extra SVG by layer
+(`under`, `front`, `top`, `over`, `bracket`, `defs`) using the projection
+helpers in `k`. To add a model, copy a design, change its `match`, import it in
+`gpu-art.js` and add it to `DESIGNS` before the generic one. Give your own
+gradients and masks a prefix: the renderer's ids are listed at the top of
+`gpu-art.js`.
+
+`/static/gpu-designs.html` previews every design side by side and each one
+idle, working and at full load while hot (`?only=<key>` for one design). The
+drawings are original and carry no vendor logos or marks.
 
 ## Limitations
 

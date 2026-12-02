@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>rigscope · GPU designs</title>
+<link rel="stylesheet" href="/static/app.css">
+<style>
+  main{gap:22px}
+  .lineup{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+  .lineup figure,.states figure{margin:0;border:1px solid var(--rule);background:var(--panel2);padding:8px 10px 10px}
+  figcaption{font-family:var(--display);font-size:11px;color:var(--dim);letter-spacing:.08em;text-transform:uppercase;
+    display:flex;justify-content:space-between;margin-bottom:4px}
+  figcaption em{font-style:normal;color:var(--dim2)}
+  .states{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+  .row h2{margin:0 0 8px}
+  .gpu-art{padding:0}
+  .gpu-art svg.iso{max-width:none}
+</style></head>
+<body>
+<header class="masthead"><div class="brand"><div class="brand-text"><h1>GPU designs</h1>
+  <span>isometric card art · shared scale · ?only=&lt;design&gt; for one</span></div></div></header>
+<main id="main">
+  <section><h2>Lineup (same scale)</h2><div class="lineup" id="lineup"></div></section>
+  <div id="rows"></div>
+</main>
+<script type="module">
+import {DESIGNS,gpuISO} from "/static/js/gpu-art.js";
+const only=new URLSearchParams(location.search).get("only");
+const states=[["idle",{util:2,temp:38,fan:0}],["working",{util:55,temp:64,fan:45}],
+              ["full load, hot",{util:98,temp:84,fan:90}]];
+function apply(el,{util,temp,fan}){
+  const spin=Math.max(fan,util>20?util:0);
+  el.querySelectorAll(".blades").forEach(b=>b.classList.toggle("paused",spin<=0));
+  el.style.setProperty("--dur",(2.6-Math.min(100,spin)/75).toFixed(2)+"s");
+  el.querySelectorAll(".ledbar").forEach(x=>x.setAttribute("opacity",(0.22+util/100*0.78).toFixed(2)));
+  el.querySelectorAll(".rim").forEach(x=>x.setAttribute("opacity",(0.18+util/100*0.62).toFixed(2)));
+  const heat=Math.max(0,Math.min(1,(temp-48)/42));
+  el.querySelectorAll(".haze").forEach(x=>x.setAttribute("opacity",(0.04+heat*0.30).toFixed(2)));
+  const rgb=temp>=80?"232,92,92":temp>=68?"240,160,60":"90,169,255";
+  el.style.setProperty("--glow",`rgba(${rgb},${(0.05+util/100*0.30).toFixed(3)})`);
+}
+const list=DESIGNS.filter(d=>!only||d.key===only);
+const lineup=document.getElementById("lineup"), rows=document.getElementById("rows");
+for(const d of list){
+  const fig=document.createElement("figure"); fig.className="gpu detailed";
+  fig.innerHTML=`<figcaption>${d.label}<em>${d.key}</em></figcaption><div class="gpu-art">${gpuISO("l-"+d.key,"",d.key)}</div>`;
+  lineup.append(fig); apply(fig,states[1][1]);
+  const row=document.createElement("section"); row.className="row";
+  row.innerHTML=`<h2>${d.label}</h2><div class="states"></div>`;
+  for(const [name,st] of states){
+    const f=document.createElement("figure"); f.className="gpu detailed";
+    f.innerHTML=`<figcaption>${name}<em>${st.util}% · ${st.temp}°C · fan ${st.fan}%</em></figcaption>
+      <div class="gpu-art">${gpuISO(`s-${d.key}-${st.util}`,"",d.key)}</div>`;
+    row.querySelector(".states").append(f); apply(f,st);
+  }
+  rows.append(row);
+}
+document.body.dataset.ready="1";
+</script>
+</body></html>

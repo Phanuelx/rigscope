@@ -27,6 +27,10 @@ def test_static_assets(client):
     for name in ("api", "util", "gpus", "gpu-art", "trace", "summary", "system", "power",
                  "control", "presets", "fx"):
         assert client.get(f"/static/js/{name}.js").status_code == 200, name
+    for design in ("rtx3090", "rtx3060", "rtx5060ti"):
+        r = client.get(f"/static/js/designs/{design}.js")
+        assert r.status_code == 200 and b"decorate" in r.data, design
+    assert client.get("/static/gpu-designs.html").status_code == 200
 
 
 def test_build_and_versions(client):

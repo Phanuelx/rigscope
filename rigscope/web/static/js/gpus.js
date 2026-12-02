@@ -63,7 +63,7 @@ function build(el,g,slot,mode,canCap){
       <span class="badge" id="${slot}-badge">--</span>
     </div>
     <div class="gpu-main">
-      ${mode==="detailed"?`<div class="gpu-art">${gpuISO(slot)}</div>`:""}
+      ${mode==="detailed"?`<div class="gpu-art">${gpuISO(slot,g.name)}</div>`:""}
       <div class="gpu-side">${body(g,slot,canCap)}</div>
     </div>`;
 }
