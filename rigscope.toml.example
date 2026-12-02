@@ -4,6 +4,8 @@
 [server]
 host = "127.0.0.1"
 port = 8090
+# Live connections (/api/stream) served at once; extra tabs fall back to polling.
+max_streams = 16
 
 [llama]
 # Base used when no preset is running, and the default for new presets.
@@ -13,7 +15,8 @@ default_port = 8080
 binary = ""
 # Empty = newest $RIGSCOPE_HOME/bin/cudart-*
 cudart = ""
-threads = 10
+# --threads for new presets; 0 lets llama.cpp choose for this CPU.
+threads = 0
 
 [model]
 # User unit started by Start when no preset is active (for example "qwen3.8").
@@ -46,8 +49,11 @@ helper = "/usr/local/sbin/nvidia-power"
 state = "/etc/nvidia-power-limits.json"
 
 [telemetry]
+# GPU trace: number of points and their spacing.
 history_points = 48
 sample_seconds = 5
+# Snapshot rate while someone is watching (otherwise every sample_seconds).
+interval_seconds = 2
 
 [stop]
 units = ["llm@", "comfyui", "qwen", "ollama", "vllm"]
