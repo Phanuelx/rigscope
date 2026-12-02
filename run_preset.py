@@ -7,20 +7,24 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from rigscope.presets import LLAMA_SERVER, build_argv, env_for, load_preset
+from rigscope.config import Settings
+from rigscope.presets import PresetStore
 
 
 def main():
     if len(sys.argv) < 2:
         sys.exit("usage: run_preset.py <preset-name>")
-    cfg = load_preset(sys.argv[1])
+    settings = Settings.load()
+    store = PresetStore(settings)
+    cfg = store.load(sys.argv[1])
     if not Path(cfg["model"]).is_file():
         sys.exit(f"model not found: {cfg['model']}")
-    if not Path(LLAMA_SERVER).is_file():
-        sys.exit(f"llama-server not found: {LLAMA_SERVER}")
+    binary = Path(cfg.get("binary") or settings.llama_server)
+    if not binary.is_file():
+        sys.exit(f"llama-server not found: {binary}")
 
-    os.environ.update(env_for(cfg))
-    argv = build_argv(cfg)
+    os.environ.update(store.env_for(cfg))
+    argv = store.build_argv(cfg)
     print("exec:", " ".join(argv), flush=True)
     os.execv(argv[0], argv)
 

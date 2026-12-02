@@ -5,4 +5,4 @@ scripts (and the original import in run_preset.py) working.
 """
 
 from rigscope.presets import *  # noqa: F401,F403
-from rigscope.presets import LLAMA_SERVER, CUDART, LLM  # noqa: F401
+from rigscope.presets import LLAMA_SERVER, CUDART, LLM, MODEL_DIRS, PRESET_DIR  # noqa: F401

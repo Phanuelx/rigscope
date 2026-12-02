@@ -4,13 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "rigscope"
-version = "0.3.0"
+version = "0.4.0"
 description = "Telemetry and control panel for a local AI rig"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
 authors = [{ name = "Ibrahim Irfan" }]
-dependencies = ["flask>=3.0"]
+dependencies = ["flask>=3.0", "waitress>=3.0"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
@@ -18,14 +18,14 @@ dev = ["pytest>=8"]
 [project.scripts]
 rigscope = "rigscope.app:main"
 
-[tool.setuptools]
-packages = ["rigscope", "rigscope.web"]
+[tool.setuptools.packages.find]
+include = ["rigscope*"]
 
 [tool.setuptools.package-data]
 "rigscope.web" = [
   "templates/*.html",
   "static/*.css",
-  "static/*.js",
+  "static/js/*.js",
   "static/icons/*.svg",
   "static/fonts/*.woff2",
 ]

@@ -21,13 +21,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from rigscope import config
+from rigscope.config import STATIC_DIR, Settings
 
-DASH = config.SERVER_URL
-HELPER = config.POWER_HELPER
-INSTALL = config.INSTALL_SCRIPT
-ICON = config.STATIC_DIR / "icons" / "server.svg"
-DASH_UNIT = f"{config.DASHBOARD_UNIT}.service"
+SETTINGS = Settings.load()
+DASH = SETTINGS.server_url
+HELPER = SETTINGS.power_helper
+INSTALL = SETTINGS.install_script
+ICON = STATIC_DIR / "icons" / "server.svg"
+DASH_UNIT = f"{SETTINGS.dashboard_unit}.service"
 START_MODEL = "--start-model" in sys.argv[1:]
 
 
@@ -124,12 +125,12 @@ def stop_everything():
         pass
 
     # 2. belt and braces: stop any AI unit that is somehow still up
-    units = [u[:-8] for u in sh("systemctl", "--user", "list-units", "--type=service",
-                                "--state=running", "--no-legend", "--plain").stdout.split()
-             if u.endswith(".service")]
-    excluded = {f"{u}.service" for u in config.STOP_EXCLUDE_UNITS}
+    p = sh("systemctl", "--user", "list-units", "--type=service",
+           "--state=running", "--no-legend", "--plain")
+    units = [u for u in (p.stdout.split() if p else []) if u.endswith(".service")]
+    excluded = {f"{u}.service" for u in SETTINGS.stop_exclude_units}
     ai = [u for u in units
-          if u not in excluded and u.startswith(config.STOP_UNITS)]
+          if u not in excluded and u.startswith(SETTINGS.stop_units)]
     if ai:
         sh("systemctl", "--user", "stop", *ai, timeout=30)
         log("stopped: " + ", ".join(ai))

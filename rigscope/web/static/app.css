@@ -58,8 +58,12 @@ main{padding:22px 26px 96px;max-width:1560px;margin:0 auto;display:flex;flex-dir
   color:var(--dim2);white-space:nowrap}
 .sect i{flex:1;height:1px;background:linear-gradient(90deg,var(--rule),transparent 85%)}
 
-/* ---------- hero: the two cards ---------- */
-.stage{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+/* ---------- hero: one card per GPU ---------- */
+.stage{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,560px),1fr));gap:16px}
+.stage.single{grid-template-columns:1fr}
+.gpu-none{grid-column:1/-1}
+[hidden]{display:none!important}
+.gpu-none .gpu-head{border-bottom:0}
 .gpu{border:1px solid var(--rule);background:linear-gradient(180deg,#0b0b0b,var(--panel2));
   position:relative;overflow:hidden;display:flex;flex-direction:column}
 .gpu::before{content:"";position:absolute;inset:0;pointer-events:none;
@@ -126,7 +130,7 @@ main{padding:22px 26px 96px;max-width:1560px;margin:0 auto;display:flex;flex-dir
 .meter.amber i{background:var(--thermal)}
 .meter::after{content:"";position:absolute;inset:0;pointer-events:none;
   background:linear-gradient(90deg,transparent 49.6%,#000000 49.6%,#000000 50.4%,transparent 50.4%)}
-.spectrum{display:grid;grid-template-columns:repeat(16,1fr);gap:3px;height:40px;align-items:end;
+.spectrum{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3px;height:40px;align-items:end;
   margin-top:10px}
 .spectrum i{background:var(--signal);opacity:.45;border-radius:1px;height:4%;
   transition:height .4s cubic-bezier(.2,.7,.3,1),opacity .4s}
@@ -185,6 +189,7 @@ button.danger:hover:not(:disabled){background:#d1444b;border-color:#d1444b}
 .ctl-row.danger-row{border-top:1px solid #3a2222;margin-top:3px}
 button.mini{height:22px;font-size:10.5px;padding:0 7px;color:var(--dim)}
 .pl{align-items:center}
+.pl-inputs{display:contents}
 .plf{display:inline-flex;align-items:center;gap:5px;font-family:var(--display);font-size:11px;
   color:var(--dim);white-space:nowrap}
 .plf input{width:62px;height:29px;padding:0 6px;font-family:var(--mono);font-size:12px;

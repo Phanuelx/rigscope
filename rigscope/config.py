@@ -1,37 +1,43 @@
-"""Configuration: paths, ports, unit names and defaults, all overridable.
+"""Configuration: defaults, rigscope.toml and the environment, as one object.
 
 Resolution order:
 
-1. defaults in ``DEFAULTS`` below
+1. ``DEFAULTS`` below
 2. ``$RIGSCOPE_CONFIG`` or ``$RIGSCOPE_HOME/rigscope.toml`` (any subset of keys)
 3. a few environment overrides (``RIGSCOPE_HOST``, ``RIGSCOPE_PORT``, ...)
 
-Nothing in the code should name a specific model, service or port; the live rig
-describes itself in ``rigscope.toml``. See ``rigscope.toml.example``.
+``Settings.load()`` does all three and returns a frozen ``Settings``. Every
+component receives the instance it should use, so nothing reads configuration
+at import time and tests can build as many independent configurations as they
+like. Nothing in the code should name a specific model, service or port; the
+live rig describes itself in ``rigscope.toml``. See ``rigscope.toml.example``.
+
+The upper-case module attributes of earlier versions (``config.PORT``,
+``config.MODEL_UNIT``, ...) still resolve, lazily, against ``default_settings()``
+for scripts written against them.
 """
 
-import hashlib
+import functools
 import os
 import re
 import tomllib
 from copy import deepcopy
+from dataclasses import dataclass, field
 from pathlib import Path
 
 HOME = Path.home()
-RIGSCOPE_HOME = Path(os.environ.get("RIGSCOPE_HOME") or (HOME / "llm"))
 
 PACKAGE_DIR = Path(__file__).resolve().parent
 WEB_DIR = PACKAGE_DIR / "web"
 STATIC_DIR = WEB_DIR / "static"
 TEMPLATE_DIR = WEB_DIR / "templates"
 
-CONFIG_PATH = Path(os.environ.get("RIGSCOPE_CONFIG") or (RIGSCOPE_HOME / "rigscope.toml"))
-UNIT_DIR = HOME / ".config/systemd/user"
-
 DEFAULTS = {
     "server": {
         "host": "127.0.0.1",
         "port": 8090,
+        # live connections (/api/stream) served at once; more fall back to polling
+        "max_streams": 16,
     },
     "llama": {
         "host": "127.0.0.1",
@@ -40,7 +46,8 @@ DEFAULTS = {
         "binary": "",
         # empty = newest $RIGSCOPE_HOME/bin/cudart-*
         "cudart": "",
-        "threads": 10,
+        # llama-server --threads for new presets; 0 = llama.cpp's own choice for this CPU
+        "threads": 0,
     },
     "model": {
         # optional user unit started by Start when no preset is active
@@ -71,8 +78,11 @@ DEFAULTS = {
         "unit": "llm-dashboard",
     },
     "telemetry": {
+        # GPU trace length and the spacing of its points
         "history_points": 48,
         "sample_seconds": 5,
+        # how often a fresh snapshot is taken while someone is watching
+        "interval_seconds": 2,
     },
     "stop": {
         "units": ["llm@", "comfyui", "qwen", "ollama", "vllm"],
@@ -93,10 +103,10 @@ def _merge(base, over):
     return base
 
 
-def load_config(path=None):
-    """Load defaults merged with a TOML file. Pure; usable in tests."""
+def load_config(path):
+    """Defaults merged with a TOML file, as plain dicts. Pure; usable in tests."""
     cfg = deepcopy(DEFAULTS)
-    p = Path(path) if path is not None else CONFIG_PATH
+    p = Path(path)
     if p.is_file():
         try:
             data = tomllib.loads(p.read_text())
@@ -106,50 +116,12 @@ def load_config(path=None):
     return cfg
 
 
-CFG = load_config()
-
-
-def _env(*names, default=None):
+def _env(environ, *names, default=None):
     for name in names:
-        value = os.environ.get(name)
+        value = environ.get(name)
         if value not in (None, ""):
             return value
     return default
-
-
-HOST = _env("RIGSCOPE_HOST", default=CFG["server"]["host"])
-PORT = int(_env("RIGSCOPE_PORT", "PORT", default=CFG["server"]["port"]))
-SERVER_URL = f"http://{HOST}:{PORT}"
-
-LLAMA_HOST = CFG["llama"]["host"]
-DEFAULT_LLAMA_PORT = int(CFG["llama"]["default_port"])
-DEFAULT_THREADS = int(CFG["llama"]["threads"])
-
-MODEL_UNIT = CFG["model"]["unit"]
-DEFAULT_PRESET = CFG["model"]["default_preset"]
-
-HARNESS_UNIT = CFG["harness"]["unit"]
-HARNESS_URL = CFG["harness"]["url"].rstrip("/")
-HARNESS_LABEL = CFG["harness"]["label"]
-
-MODELS_DIR = Path(CFG["paths"]["models"] or (RIGSCOPE_HOME / "models"))
-PRESETS_DIR = Path(CFG["paths"]["presets"] or (RIGSCOPE_HOME / "presets"))
-CTX_SCRIPT = Path(CFG["paths"]["ctx"] or (RIGSCOPE_HOME / "ctx.sh"))
-INSTALL_SCRIPT = Path(CFG["paths"]["install"] or
-                      (RIGSCOPE_HOME / "tools" / "install-power-control.sh"))
-
-POWER_HELPER = Path(CFG["power"]["helper"])
-POWER_STATE = Path(CFG["power"]["state"])
-
-PRESET_UNIT_PREFIX = CFG["presets"]["unit_prefix"]
-DASHBOARD_UNIT = CFG["dashboard"]["unit"]
-
-HISTORY_POINTS = int(CFG["telemetry"]["history_points"])
-SAMPLE_SECONDS = int(CFG["telemetry"]["sample_seconds"])
-
-STOP_UNITS = tuple(CFG["stop"]["units"])
-STOP_EXCLUDE_UNITS = tuple(CFG["stop"]["exclude_units"])
-STOP_MARKERS = tuple(CFG["stop"]["markers"])
 
 
 def _build_number(path):
@@ -157,28 +129,144 @@ def _build_number(path):
     return int(match.group(1)) if match else -1
 
 
-def _newest(pattern, explicit):
+def _newest(home, pattern, explicit, fallback):
+    """An explicit path, else the highest-numbered build under home/bin."""
     if explicit:
         return Path(explicit).expanduser()
-    found = list((RIGSCOPE_HOME / "bin").glob(pattern))
+    found = list((home / "bin").glob(pattern))
     if not found:
-        return RIGSCOPE_HOME / "bin" / "llama-server"
+        return home / "bin" / fallback
     return max(found, key=_build_number)
 
 
-LLAMA_SERVER = _newest("llama-b*/llama-server", CFG["llama"]["binary"])
-CUDART = _newest("cudart-*", CFG["llama"]["cudart"])
+@dataclass(frozen=True)
+class Settings:
+    """Everything configurable, resolved. Build with ``Settings.load()``."""
+
+    home: Path
+    config_path: Path
+    host: str
+    port: int
+    max_streams: int
+    llama_host: str
+    default_llama_port: int
+    llama_server: Path
+    cudart: Path
+    threads: int
+    model_unit: str
+    default_preset: str
+    harness_unit: str
+    harness_url: str
+    harness_label: str
+    preset_unit_prefix: str
+    dashboard_unit: str
+    models_dir: Path
+    presets_dir: Path
+    ctx_script: Path
+    install_script: Path
+    power_helper: Path
+    power_state: Path
+    history_points: int
+    sample_seconds: float
+    interval_seconds: float
+    stop_units: tuple
+    stop_exclude_units: tuple
+    stop_markers: tuple
+    unit_dir: Path = HOME / ".config/systemd/user"
+    raw: dict = field(default_factory=dict, compare=False, repr=False)
+
+    @classmethod
+    def load(cls, path=None, environ=None):
+        """Defaults + TOML file + environment. ``environ`` defaults to os.environ."""
+        env = os.environ if environ is None else environ
+        home = Path(_env(env, "RIGSCOPE_HOME", default=HOME / "llm")).expanduser()
+        cfg_path = Path(path) if path is not None else Path(
+            _env(env, "RIGSCOPE_CONFIG", default=home / "rigscope.toml"))
+        return cls.from_dict(load_config(cfg_path), home=home,
+                             config_path=cfg_path, environ=env)
+
+    @classmethod
+    def from_dict(cls, cfg, *, home, config_path=None, environ=None):
+        env = {} if environ is None else environ
+        home = Path(home)
+        paths = cfg["paths"]
+        tele = cfg["telemetry"]
+        stop = cfg["stop"]
+        return cls(
+            home=home,
+            config_path=Path(config_path or home / "rigscope.toml"),
+            host=_env(env, "RIGSCOPE_HOST", default=cfg["server"]["host"]),
+            port=int(_env(env, "RIGSCOPE_PORT", "PORT", default=cfg["server"]["port"])),
+            max_streams=max(0, int(cfg["server"].get("max_streams", 16))),
+            llama_host=cfg["llama"]["host"],
+            default_llama_port=int(cfg["llama"]["default_port"]),
+            llama_server=_newest(home, "llama-b*/llama-server",
+                                 cfg["llama"]["binary"], "llama-server"),
+            cudart=_newest(home, "cudart-*", cfg["llama"]["cudart"], "cudart"),
+            threads=int(cfg["llama"]["threads"]),
+            model_unit=cfg["model"]["unit"],
+            default_preset=cfg["model"]["default_preset"],
+            harness_unit=cfg["harness"]["unit"],
+            harness_url=cfg["harness"]["url"].rstrip("/"),
+            harness_label=cfg["harness"]["label"],
+            preset_unit_prefix=cfg["presets"]["unit_prefix"],
+            dashboard_unit=cfg["dashboard"]["unit"],
+            models_dir=Path(paths["models"] or home / "models"),
+            presets_dir=Path(paths["presets"] or home / "presets"),
+            ctx_script=Path(paths["ctx"] or home / "ctx.sh"),
+            install_script=Path(paths["install"] or
+                                home / "tools" / "install-power-control.sh"),
+            power_helper=Path(cfg["power"]["helper"]),
+            power_state=Path(cfg["power"]["state"]),
+            history_points=max(2, int(tele["history_points"])),
+            sample_seconds=max(0.5, float(tele["sample_seconds"])),
+            interval_seconds=max(0.5, float(tele.get("interval_seconds", 2))),
+            stop_units=tuple(stop["units"]),
+            stop_exclude_units=tuple(stop["exclude_units"]),
+            stop_markers=tuple(stop["markers"]),
+            raw=cfg,
+        )
+
+    @property
+    def server_url(self):
+        """URL a local client (the desktop shell) should use to reach the panel."""
+        host = self.host
+        if host in ("0.0.0.0", "", "::"):
+            host = "127.0.0.1"
+        elif ":" in host and not host.startswith("["):
+            host = f"[{host}]"
+        return f"http://{host}:{self.port}"
 
 
-def _build_id():
-    """Short fingerprint of the frontend assets, used for cache busting."""
-    digest = hashlib.sha1()
-    for path in sorted(WEB_DIR.rglob("*")):
-        if path.suffix in {".html", ".css", ".js"} and path.is_file():
-            stat = path.stat()
-            digest.update(f"{path.name}:{stat.st_mtime_ns}:{stat.st_size}".encode())
-    return digest.hexdigest()[:10]
+@functools.lru_cache(maxsize=1)
+def default_settings():
+    """Settings from the process environment, loaded once."""
+    return Settings.load()
 
 
-BUILD = _build_id()
-ICONS = tuple(sorted(p.stem for p in (STATIC_DIR / "icons").glob("*.svg")))
+# Upper-case names of earlier versions -> Settings attributes.
+_LEGACY = {
+    "RIGSCOPE_HOME": "home", "CONFIG_PATH": "config_path", "CFG": "raw",
+    "HOST": "host", "PORT": "port", "SERVER_URL": "server_url",
+    "LLAMA_HOST": "llama_host", "DEFAULT_LLAMA_PORT": "default_llama_port",
+    "DEFAULT_THREADS": "threads", "LLAMA_SERVER": "llama_server", "CUDART": "cudart",
+    "MODEL_UNIT": "model_unit", "DEFAULT_PRESET": "default_preset",
+    "HARNESS_UNIT": "harness_unit", "HARNESS_URL": "harness_url",
+    "HARNESS_LABEL": "harness_label",
+    "MODELS_DIR": "models_dir", "PRESETS_DIR": "presets_dir",
+    "CTX_SCRIPT": "ctx_script", "INSTALL_SCRIPT": "install_script",
+    "POWER_HELPER": "power_helper", "POWER_STATE": "power_state",
+    "PRESET_UNIT_PREFIX": "preset_unit_prefix", "DASHBOARD_UNIT": "dashboard_unit",
+    "HISTORY_POINTS": "history_points", "SAMPLE_SECONDS": "sample_seconds",
+    "STOP_UNITS": "stop_units", "STOP_EXCLUDE_UNITS": "stop_exclude_units",
+    "STOP_MARKERS": "stop_markers", "UNIT_DIR": "unit_dir",
+}
+
+
+def __getattr__(name):
+    if name in _LEGACY:
+        return getattr(default_settings(), _LEGACY[name])
+    if name in ("BUILD", "ICONS"):
+        from .web import assets
+        return assets.build_id() if name == "BUILD" else assets.icons()
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
