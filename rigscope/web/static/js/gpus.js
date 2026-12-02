@@ -9,6 +9,7 @@ import {gpuISO} from "./gpu-art.js";
 import {traceMarkup,drawTrace} from "./trace.js";
 
 const KEY="rig.gpuview";
+const DENSE_FROM=3;          // this many GPUs or more: smaller cards, more per row
 let view=null;               // "compact" | "detailed" | null (not chosen yet)
 let rerender=()=>{};
 
@@ -113,6 +114,7 @@ export function renderGpus(gpus,hist,powerInstalled){
   const mode=currentView();
   stage.dataset.view=mode;
   stage.classList.toggle("single",gpus.length===1);
+  stage.classList.toggle("dense",gpus.length>=DENSE_FROM);    // bigger rigs: smaller cards
   set("gpu-count",gpus.length?String(gpus.length):"");
   const seg=document.querySelector(".gpus-panel .seg"); if(seg)seg.hidden=!gpus.length;
   for(const [id,v] of [["view-detailed","detailed"],["view-compact","compact"]]){

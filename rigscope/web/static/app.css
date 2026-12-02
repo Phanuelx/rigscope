@@ -115,6 +115,28 @@ h2{margin:0;font-family:var(--display);font-size:12px;font-weight:400;color:var(
 .stage[data-view="detailed"]{gap:16px;grid-template-columns:repeat(auto-fill,minmax(min(100%,560px),1fr))}
 .stage.single{grid-template-columns:1fr}
 .gpu-none{grid-column:1/-1}
+
+/* three or more GPUs: smaller cards so more fit per row */
+.stage.dense{gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,232px),1fr))}
+.stage.dense[data-view="detailed"]{gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,430px),1fr))}
+.stage.dense .gpu-head{padding:7px 10px}
+.stage.dense .gpu-head .name{font-size:12px;gap:6px}
+.stage.dense .badge{font-size:9.5px;padding:0 7px}
+.stage.dense .gpu-side{padding:8px 10px 10px;gap:7px}
+.stage.dense .gpu.detailed .gpu-side{padding:9px 10px 10px 9px}
+.stage.dense .gpu-art{padding:2px 0 2px 6px}
+.stage.dense .fig{padding:5px 6px 6px}
+.stage.dense .fig b{font-size:14px;letter-spacing:-.6px}
+.stage.dense .fig b s{font-size:9px;margin-left:1px}
+.stage.dense .fig>span{font-size:8.5px}
+.stage.dense .gpu.detailed .fig b{font-size:17px}
+.stage.dense .gpu.detailed .fig>span{font-size:9.5px}
+.stage.dense .trace .legend{font-size:9px;margin-bottom:2px}
+.stage.dense .trace svg{height:36px}
+.stage.dense .gpu.detailed .trace svg{height:44px}
+.stage.dense .bar-top{min-height:18px;font-size:9.5px}
+.stage.dense .bar-top b{font-size:11px}
+.stage.dense .bar-top>span:last-child{font-size:10px}
 .gpu-none p{margin:0;padding:12px 15px 14px;color:var(--dim);font-size:12.5px}
 
 .gpu{border:1px solid var(--rule);background:linear-gradient(180deg,#0b0b0b,var(--panel2));
