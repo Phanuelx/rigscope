@@ -3,6 +3,20 @@ import {$,set,config} from "./util.js";
 import {postJSON} from "./api.js";
 import {gpuSummary} from "./gpus.js";
 
+const MODES={live:["live","up"],poll:["polling","warn"],paused:["paused",""],
+  connecting:["connecting",""]};
+
+/* Connection pill in the masthead: live stream, polling fallback or paused. */
+export function renderMode(m){
+  const el=$("s-live"); if(!el)return;
+  const [label,cls]=MODES[m]||[m,""];
+  el.querySelector("span").textContent=label;
+  el.querySelector(".dot").className="dot "+cls;
+  el.title={live:"Live: the panel pushes every update",
+    poll:"Polling every 2 s (live stream unavailable)",
+    paused:"Paused while the tab is hidden"}[m]||"Connecting to the panel";
+}
+
 const HARNESS_LABEL=config.label||"harness";
 let endpoint="", lastActionAt=null, refresh=()=>{};
 
@@ -20,7 +34,8 @@ export function renderHeader(s){
   $("s-gen").className="gen"+(busy?" on":"");
   const cpu=s.cpu||{};
   const sub=[gpuSummary(s.gpus),cpu.short_name].filter(Boolean).join(" · ");
-  set("rig-sub",sub||s.host||"");
+  set("rig-sub",sub||"");
+  set("s-host",s.host||"");
   if(s.host)document.title=`${s.host} · rigscope`;
 }
 
@@ -31,6 +46,7 @@ export function renderRuntime(s){
   set("net-req",((llm.metrics||{}).requests_processing||0)+" req");
   set("m-ctx2",llm.ctx?Number(llm.ctx).toLocaleString()+" tokens":"--");
   set("m-mode",llm.mode||"--");
+  set("m-preset",llm.preset||"--");
   set("m-name",llm.model||"--");
   endpoint=llm.endpoint||endpoint;
   const ep=$("m-endpoint");

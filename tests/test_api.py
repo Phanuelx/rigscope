@@ -14,6 +14,8 @@ def test_index_renders(client):
     assert b"Local inference rig" in r.data
     assert b'type="module" src="/static/js/main.js' in r.data
     assert b'id="gpus"' in r.data          # cards are built per detected GPU
+    for el in (b'class="summary"', b'id="view-compact"', b'id="pl-apply"', b'class="danger-zone"'):
+        assert el in r.data
 
 
 def test_static_assets(client):
@@ -22,8 +24,8 @@ def test_static_assets(client):
     js = client.get("/static/js/main.js")
     assert js.status_code == 200 and b"live(" in js.data
     assert js.headers["Cache-Control"] == "no-cache"
-    for name in ("api", "util", "gpus", "gpu-art", "system", "power", "control",
-                 "presets", "fx"):
+    for name in ("api", "util", "gpus", "gpu-art", "trace", "summary", "system", "power",
+                 "control", "presets", "fx"):
         assert client.get(f"/static/js/{name}.js").status_code == 200, name
 
 

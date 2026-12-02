@@ -38,12 +38,13 @@ export function renderSystem(s){
   set("mem-avail",fmtB(mem.available)+" free");
   set("swap-txt",mem.swap_total?fmtB(mem.swap_used)+" of "+fmtB(mem.swap_total):"none");
   $("swap-bar").style.width=(mem.swap_percent||0)+"%";
-  set("swap-note",(mem.swap_percent||0)<1?"idle":fmtB(mem.swap_used));
 
   set("disk-pct",disk.percent??"--");
   $("disk-bar").style.width=(disk.percent||0)+"%";
   set("disk-free",fmtB(disk.free)+" free");
-  set("disk-io",`r ${fmtB(disk.read_bps)}/s, w ${fmtB(disk.write_bps)}/s`);
+  set("disk-total","of "+fmtB(disk.total));
+  set("disk-r",fmtB(disk.read_bps)+"/s");
+  set("disk-w",fmtB(disk.write_bps)+"/s");
 
   set("net-down",fmtR(disk.rx_bps));
   set("net-up","up "+fmtR(disk.tx_bps));

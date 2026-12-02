@@ -6,34 +6,91 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%23000000'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23ffb340' stroke-width='1.5'/%3E%3Ccircle cx='16' cy='16' r='2.2' fill='%23ece9e2'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/static/app.css?v={{ build }}"></head>
 <body>
+<a class="skip" href="#main">Skip to content</a>
+
 <header class="masthead">
   <div class="brand">
-    <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true">
+    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
       <circle cx="12" cy="12" r="8.4" fill="none" stroke="#ffb340" stroke-width="1.4"/>
       <circle cx="12" cy="12" r="2.1" fill="#ece9e2"/>
       <path d="M12 3.6v3M12 17.4v3M3.6 12h3M17.4 12h3" stroke="#ffb340" stroke-width="1.4"/>
     </svg>
     <div class="brand-text">
-      <h1>Local inference rig</h1>
+      <h1>Local inference rig <span class="host" id="s-host"></span></h1>
       <span id="rig-sub">&nbsp;</span>
     </div>
   </div>
-  <div class="statusline">
-    <span class="state" id="s-model"><i class="dot"></i><span>model</span></span>
-    <span class="state" id="s-dsh"><i class="dot"></i><span>{{ harness_label }}</span></span>
+  <div class="statusline" role="status" aria-live="polite">
     <span class="gen" id="s-gen">
       <svg class="wave" viewBox="0 0 22 10" aria-hidden="true"><path d="M0 5h4l2-4 3 8 3-6 2 2h4"/></svg>
       generating
     </span>
-    <span id="s-uptime" style="font-family:var(--mono);font-size:11.5px"></span>
-    <button id="fx-toggle" title="Toggle animations">FX on</button>
+    <span class="state" id="s-model"><i class="dot"></i><span>model</span></span>
+    <span class="state" id="s-dsh"><i class="dot"></i><span>{{ harness_label }}</span></span>
+    <span class="uptime" id="s-uptime"></span>
+    <span class="live" id="s-live" title="Connection to the panel"><i class="dot"></i><span>connecting</span></span>
+    <button id="fx-toggle" type="button" title="Toggle animations">FX on</button>
   </div>
 </header>
 
-<main>
-  <div class="sect"><span>Live</span><i></i></div>
+<main id="main">
+  <section class="summary" aria-label="Rig summary">
+    <div class="kpi" id="k-gpu">
+      <span class="k">GPU load</span>
+      <b><span id="k-gpu-v">--</span><s>%</s></b>
+      <div class="meter"><i id="k-gpu-bar"></i></div>
+      <em id="k-gpu-sub">--</em>
+    </div>
+    <div class="kpi" id="k-vram">
+      <span class="k">VRAM</span>
+      <b><span id="k-vram-v">--</span><s id="k-vram-u">GB</s></b>
+      <div class="meter"><i id="k-vram-bar"></i></div>
+      <em id="k-vram-sub">--</em>
+    </div>
+    <div class="kpi" id="k-power">
+      <span class="k">GPU power</span>
+      <b><span id="k-power-v">--</span><s>W</s></b>
+      <div class="meter"><i id="k-power-bar"></i></div>
+      <em id="k-power-sub">--</em>
+    </div>
+    <div class="kpi" id="k-hot">
+      <span class="k">Hottest GPU</span>
+      <b><span id="k-hot-v">--</span><s>&deg;C</s></b>
+      <div class="meter heat"><i id="k-hot-bar"></i></div>
+      <em id="k-hot-sub">--</em>
+    </div>
+    <div class="kpi" id="k-cpu">
+      <span class="k">CPU</span>
+      <b><span id="k-cpu-v">--</span><s>%</s></b>
+      <div class="meter"><i id="k-cpu-bar"></i></div>
+      <em id="k-cpu-sub">--</em>
+    </div>
+    <div class="kpi" id="k-ram">
+      <span class="k">Memory</span>
+      <b><span id="k-ram-v">--</span><s>%</s></b>
+      <div class="meter amber"><i id="k-ram-bar"></i></div>
+      <em id="k-ram-sub">--</em>
+    </div>
+  </section>
 
-  <section class="stage" id="gpus" aria-label="Graphics cards"></section>
+  <section class="panel gpus-panel" aria-labelledby="gpus-title">
+    <div class="sect-head">
+      <h2 id="gpus-title">GPUs <span class="count" id="gpu-count"></span></h2>
+      <div class="tools">
+        <div class="seg" role="group" aria-label="GPU view">
+          <button type="button" id="view-detailed" aria-pressed="true">Detailed</button>
+          <button type="button" id="view-compact" aria-pressed="false">Compact</button>
+        </div>
+        <span class="tools-sep" id="pl-tools-sep"></span>
+        <div class="pl-tools" id="pl-tools">
+          <button class="go" id="pl-apply" type="button" title="Apply the power caps typed into the cards">Apply caps</button>
+          <button id="pl-reset" type="button" title="Restore each card's factory power limit">Factory</button>
+        </div>
+      </div>
+    </div>
+    <div class="note pl-note" id="pl-note" role="status" aria-live="polite"></div>
+    <div class="stage" id="gpus" data-view="detailed"></div>
+  </section>
 
   <section class="strip" aria-label="System">
     <div class="cell">
@@ -51,7 +108,7 @@
       <div class="readout"><b id="mem-pct">--</b><s>%</s></div>
       <div class="meter amber"><i id="mem-bar"></i></div>
       <div class="sub"><span id="mem-used">--</span><span id="mem-avail">--</span></div>
-      <div class="sub" style="margin-top:12px"><span>Swap</span><span id="swap-txt">--</span></div>
+      <div class="sub gap"><span>Swap</span><span id="swap-txt">--</span></div>
       <div class="meter"><i id="swap-bar"></i></div>
     </div>
     <div class="cell">
@@ -59,19 +116,18 @@
       <h2><span class="ico">{{ icon('folder') }}</span>Storage</h2>
       <div class="readout"><b id="disk-pct">--</b><s>% used</s></div>
       <div class="meter"><i id="disk-bar"></i></div>
-      <div class="sub"><span id="disk-free">--</span><span id="disk-io">--</span></div>
-      <div class="sub" style="margin-top:12px"><span>Swap used</span><span id="swap-note">--</span></div>
+      <div class="sub"><span id="disk-free">--</span><span id="disk-total">--</span></div>
+      <div class="sub gap"><span>Read</span><span id="disk-r">--</span></div>
+      <div class="sub"><span>Write</span><span id="disk-w">--</span></div>
     </div>
     <div class="cell">
       <span class="wm" aria-hidden="true">{{ icon('globe') }}</span>
       <h2><span class="ico">{{ icon('globe') }}</span>Network</h2>
       <div class="readout"><b id="net-down">--</b><s>down</s></div>
       <div class="sub"><span id="net-if">--</span><span id="net-up">--</span></div>
-      <div class="sub" style="margin-top:12px"><span>In flight</span><span id="net-req">--</span></div>
+      <div class="sub gap"><span>Requests in flight</span><span id="net-req">--</span></div>
     </div>
   </section>
-
-  <div class="sect"><span>Control</span><i></i></div>
 
   <section class="console" aria-label="Runtime and controls">
     <div class="console-head">
@@ -81,6 +137,7 @@
     <div class="console-body">
       <div class="rt">
         <div class="rt-row"><span>Weights</span><b id="m-name">--</b></div>
+        <div class="rt-row"><span>Preset</span><b id="m-preset">--</b></div>
         <div class="rt-row"><span>Mode</span><b id="m-mode">--</b></div>
         <div class="rt-row"><span>Context</span><b id="m-ctx2">--</b></div>
         <div class="rt-row"><span>Endpoint</span><b class="rt-ep">
@@ -103,24 +160,21 @@
           <button data-a="harness_start">Start {{ harness_label }}</button>
           <button data-a="harness_restart">Restart</button>
           <button class="stop" data-a="harness_stop">Stop</button>
-          <button data-a="open_harness">Open {{ harness_label }}</button>
-          <button data-a="open_llama">llama.cpp</button>
         </div></div>
-        <div class="ctl-row" id="pl-row"><span>GPU power</span><div class="btns pl" id="pl-box">
-          <span class="pl-inputs" id="pl-inputs"></span>
-          <button class="go" id="pl-apply" type="button">Apply</button>
-          <button id="pl-reset" type="button" title="Restore each card's factory power limit">Default</button>
+        <div class="ctl-row"><span>Open</span><div class="btns">
+          <button data-a="open_harness">{{ harness_label }} &nearr;</button>
+          <button data-a="open_llama">llama.cpp &nearr;</button>
         </div></div>
-        <div class="note pl-note" id="pl-note" role="status" aria-live="polite"></div>
-        <div class="ctl-row danger-row"><span>All services</span><div class="btns">
-          <button class="danger" data-a="stop_all"
-            title="Stop ComfyUI, llama.cpp, the model server and the harness">Stop all</button>
-        </div></div>
+        <div class="danger-zone">
+          <div>
+            <b>Stop all services</b>
+            <span>Shuts down every model server, ComfyUI and the harness. The panel stays up.</span>
+          </div>
+          <button class="danger" data-a="stop_all">Stop all</button>
+        </div>
       </div>
     </div>
   </section>
-
-  <div class="sect"><span>Configuration</span><i></i></div>
 
   <section class="manager" aria-label="Model manager">
     <div>
@@ -129,8 +183,8 @@
         <div class="fhead">Model</div>
         <label class="wide">Installed weights<select id="pm-model"></select></label>
         <label>Preset<select id="pm-preset"><option value="">&mdash; new &mdash;</option></select></label>
-        <label>Preset name<input id="pm-name" placeholder="my-model"></label>
-        <label>Alias<input id="pm-alias" placeholder="my-model"></label>
+        <label>Preset name<input id="pm-name" placeholder="my-model" autocomplete="off"></label>
+        <label>Alias<input id="pm-alias" placeholder="my-model" autocomplete="off"></label>
         <label>Port<input id="pm-port" type="number" value="{{ default_port }}"></label>
 
         <div class="fhead">Runtime</div>
@@ -162,8 +216,8 @@
       <div class="note" id="pm-note" role="status" aria-live="polite"></div>
     </div>
     <div class="logside">
-      <h2><span class="ico dim">{{ icon('chat') }}</span>Server log</h2>
-      <pre class="log empty" id="pm-log">waiting for output&hellip;</pre>
+      <h2><span class="ico dim">{{ icon('chat') }}</span>Server log <span class="count" id="pm-log-name"></span></h2>
+      <pre class="log empty" id="pm-log" tabindex="0">waiting for output&hellip;</pre>
     </div>
   </section>
 </main>
